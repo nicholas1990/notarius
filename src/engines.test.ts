@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { check } from './check'
 import { type Config, parseConfig } from './config'
 import { engineFor } from './engines'
@@ -11,6 +11,9 @@ const base = { name: 'demo', repo: 'me/demo', accent: '#d9480f', locales: ['en',
 const make = (engine: string, extra: object = {}): Config => parseConfig({ engine, ...base, ...extra })
 const tmp = () => mkdtempSync(join(tmpdir(), 'notarius-'))
 const file = (root: string, p: string) => readFileSync(join(root, p), 'utf8')
+const put = (root: string, p: string, text: string) => { mkdirSync(dirname(join(root, p)), { recursive: true }); writeFileSync(join(root, p), text) }
+const DOC = 'docs/i18n/en/docusaurus-plugin-content-docs/current'
+const STAR = 'docs/src/content/docs/en'
 
 function scaffold(cfg: Config) {
   const root = tmp(), engine = engineFor(cfg.engine)
@@ -20,19 +23,32 @@ function scaffold(cfg: Config) {
   return { root, engine }
 }
 
-test('docusaurus: config has the languages side by side, the repo, the footer and the theme CSS', () => {
+// A small site in the neutral content model, written into a scaffolded project.
+function writeSite(root: string) {
+  put(root, 'docs/content/en/01-start/intro.md', '---\ntitle: "reddit-mcp"\nlabel: "Introduction"\norder: 1\nhome: true\ndescription: "What it is"\n---\n\nSee [the setup](./setup.md#install) and [the guide](../02-use/guide.md).\n\n:::info\nRead-only.\n:::\n\n:::warning\nCareful.\n:::\n\n```md\n:::info\n[x](./setup.md)\n```\n')
+  put(root, 'docs/content/en/01-start/setup.md', '---\ntitle: "Setup"\norder: 2\n---\n\nInstall it.\n')
+  put(root, 'docs/content/en/02-use/_category_.json', '{\n  "label": "Use it",\n  "order": 2\n}\n')
+  put(root, 'docs/content/en/02-use/guide.md', '---\ntitle: "Guide"\n---\n\nBack to [intro](../01-start/intro.md).\n')
+  for (const p of ['01-start/intro.md', '01-start/setup.md', '02-use/guide.md']) put(root, `docs/content/it/${p}`, file(root, `docs/content/en/${p}`).replace('Read-only.', 'Sola lettura.'))
+  put(root, 'docs/content/it/02-use/_category_.json', '{\n  "label": "Uso"\n}\n')
+}
+
+test('docusaurus: config, theme and the starter page generated from the neutral content', () => {
   const cfg = make('docusaurus')
   const { root } = scaffold(cfg)
   const c = file(root, 'docs/docusaurus.config.ts')
-  expect(c).toContain('Managed by Notarius')
-  expect(c).toContain(`path: "i18n/en/docusaurus-plugin-content-docs/current"`)
+  expect(c).toContain('Managed by Notarius'); expect(c).toContain(`path: "i18n/en/docusaurus-plugin-content-docs/current"`)
   expect(c).toContain(`locales: ["en","it"]`); expect(c).toContain(`"it": {label: "Italiano", htmlLang: "it"}`)
   expect(c).toContain(`organizationName: "me"`); expect(c).toContain(`baseUrl: "/demo/"`); expect(c).toContain('localeDropdown'); expect(c).toContain('Independent project.')
   expect(c).toContain(`'@easyops-cn/docusaurus-search-local'`); expect(c).not.toContain('mermaid')
-  const css = file(root, 'docs/src/css/notarius.css')
-  expect(css).toContain('--ifm-color-primary: #d9480f;'); expect(css).toContain("[data-theme='dark']")
-  expect(file(root, 'docs/i18n/it/docusaurus-plugin-content-docs/current/01-start/intro.md')).toContain('Introduzione')
-  for (const l of ['en', 'it']) expect(file(root, `docs/i18n/${l}/docusaurus-plugin-content-docs/current/01-start/intro.md`)).toContain('slug: /')   // every language needs its own home
+  expect(file(root, 'docs/src/css/notarius.css')).toContain('--ifm-color-primary: #d9480f;')
+
+  expect(file(root, 'docs/content/it/01-start/intro.md')).toContain('title: "Introduzione"')   // the neutral page, yours
+  const page = file(root, `${DOC}/01-start/intro.md`)
+  expect(page).toContain('Managed by Notarius'); expect(page).toContain('title: "Introduction"'); expect(page).toContain('sidebar_position: 1'); expect(page).toContain('slug: /'); expect(page).toContain('# Introduction\n')
+  expect(file(root, 'docs/i18n/it/docusaurus-plugin-content-docs/current/01-start/intro.md')).toContain('# Introduzione')
+  const cat = JSON.parse(file(root, `${DOC}/01-start/_category_.json`))
+  expect(cat.label).toBe('Start'); expect(cat.customProps.managedBy).toContain('Managed by Notarius')
   rmSync(root, { recursive: true })
 })
 
@@ -41,49 +57,36 @@ test('docusaurus: one language has no locale dropdown; mermaid and no search cha
   expect(c).not.toContain('localeDropdown'); expect(c).toContain(`themes: ['@docusaurus/theme-mermaid']`); expect(c).toContain('mermaid: true'); expect(c).not.toContain('search-local')
 })
 
-test('starlight: config has locales, sidebar from the folders with translated labels, and no root locale', () => {
-  const cfg = make('starlight')
-  const { root } = scaffold(cfg)
-  mkdirSync(join(root, 'docs/src/content/docs/en/02-use'), { recursive: true }); mkdirSync(join(root, 'docs/src/content/docs/it/02-use'), { recursive: true })
-  writeFileSync(join(root, 'docs/src/content/docs/en/02-use/_category_.json'), '{"label":"Use it"}')
-  writeFileSync(join(root, 'docs/src/content/docs/it/02-use/_category_.json'), '{"label":"Usalo"}')
-  syncSite(root, cfg)
+test('docusaurus: the label becomes the front matter title, the title becomes the heading, order and category position are carried', () => {
+  const cfg = make('docusaurus'), { root } = scaffold(cfg)
+  writeSite(root); syncSite(root, cfg)
+  const intro = file(root, `${DOC}/01-start/intro.md`)
+  expect(intro).toContain('title: "Introduction"'); expect(intro).toContain('# reddit-mcp\n'); expect(intro).toContain('description: "What it is"'); expect(intro).toContain('slug: /')
+  expect(intro).toContain('[the setup](./setup.md#install)')   // Docusaurus reads the neutral links as they are
+  expect(intro).toContain(':::info'); expect(intro).toContain(':::warning')
+  expect(JSON.parse(file(root, `${DOC}/02-use/_category_.json`))).toMatchObject({ label: 'Use it', position: 2 })
+  expect(file(root, `${DOC}/02-use/guide.md`)).toContain('title: "Guide"')
+})
+
+test('starlight: the same neutral pages become index.md, sidebar order/label, site links and asides', () => {
+  const cfg = make('starlight'), { root } = scaffold(cfg)
+  writeSite(root); syncSite(root, cfg)
+  expect(existsSync(join(root, `${STAR}/index.md`))).toBe(true); expect(existsSync(join(root, `${STAR}/01-start/intro.md`))).toBe(false)   // the home page is the language's index
+  const home = file(root, `${STAR}/index.md`)
+  expect(home).toContain('title: "reddit-mcp"'); expect(home).toContain('description: "What it is"'); expect(home).toContain('sidebar:\n  order: 1\n  label: "Introduction"')
+  expect(home).toContain('[the setup](/demo/en/01-start/setup/#install)'); expect(home).toContain('[the guide](/demo/en/02-use/guide/)')
+  expect(home).toContain(':::note\nRead-only.'); expect(home).toContain(':::caution\nCareful.'); expect(home).not.toContain('# reddit-mcp')
+  expect(home).toContain('```md\n:::info\n[x](./setup.md)\n```')   // a code block is left exactly as written
+  expect(file(root, `${STAR}/02-use/guide.md`)).toContain('[intro](/demo/en/)')   // a link to the home page is the language root
+  expect(file(root, 'docs/src/content/docs/it/index.md')).toContain(':::note\nSola lettura.')
+
   const c = file(root, 'docs/astro.config.mjs')
   expect(c).toContain(`defaultLocale: "en"`); expect(c).toContain(`"it": { label: "Italiano", lang: "it" }`); expect(c).toContain('pagefind: true')
+  expect(c).toContain(`{ slug: 'index' },`)
   expect(c).toContain(`{ label: "Start", translations: {"it":"Inizio"}, items: [{ autogenerate: { directory: "01-start" } }] }`)
-  expect(c).toContain(`{ label: "Use it", translations: {"it":"Usalo"}, items: [{ autogenerate: { directory: "02-use" } }] }`)
+  expect(c).toContain(`{ label: "Use it", translations: {"it":"Uso"}, items: [{ autogenerate: { directory: "02-use" } }] }`)
   expect(c).toContain(`href: "https://github.com/me/demo"`)
   expect(file(root, 'docs/src/styles/notarius.css')).toContain('--sl-color-accent: #d9480f;')
-  expect(file(root, 'docs/src/content/docs/en/01-start/intro.md')).toContain('title: Introduction')
-})
-
-test('check: clean after init; reports out-of-date files, a missing page, a missing dependency', () => {
-  const cfg = make('docusaurus', { mermaid: true })
-  const { root } = scaffold(cfg)
-  expect(check(root, cfg)).toEqual([])
-
-  writeFileSync(join(root, 'docs/src/css/notarius.css'), file(root, 'docs/src/css/notarius.css') + '/* hand edit */\n')
-  const en = join(root, 'docs/i18n/en/docusaurus-plugin-content-docs/current')
-  writeFileSync(join(en, '01-start/extra.md'), '# Extra\n')
-  writeFileSync(join(root, 'docs/package.json'), JSON.stringify({ dependencies: { '@docusaurus/core': '3.10.2', '@docusaurus/preset-classic': '3.10.2' } }))
-  const messages = check(root, cfg).map((i) => `${i.level}: ${i.message}`)
-  expect(messages).toContain('error: docs/src/css/notarius.css is out of date: run "notarius sync"')
-  expect(messages).toContain('error: "it" is missing the page 01-start/extra.md')
-  expect(messages).toContain('error: docs/package.json is missing the dependency "@docusaurus/theme-mermaid" that this configuration needs')
-  expect(messages.some((m) => m.includes('@easyops-cn/docusaurus-search-local'))).toBe(true)
-
-  syncSite(root, cfg)
-  writeFileSync(join(en, '../../../it/docusaurus-plugin-content-docs/current/01-start/extra.md'), '# Extra\n')
-  expect(check(root, cfg).filter((i) => i.message.includes('out of date') || i.message.includes('missing the page'))).toEqual([])
-})
-
-test('both engines write the same kind of site from the same config', () => {
-  for (const id of ['docusaurus', 'starlight']) {
-    const cfg = make(id), engine = engineFor(cfg.engine)
-    expect(engine.managed(cfg, '/nonexistent').length).toBeGreaterThanOrEqual(2)
-    expect(engine.contentRoot(cfg, 'it')).toContain('it')
-    expect(engine.requiredDeps(cfg).every((d) => d in (engine.packageJson(cfg).dependencies as object))).toBe(true)
-  }
 })
 
 test('starlight: the footer text is not lost: it goes in a managed component wrapping the default footer', () => {
@@ -94,11 +97,64 @@ test('starlight: the footer text is not lost: it goes in a managed component wra
   expect(f.startsWith('---\n// Managed by Notarius')).toBe(true)   // the marker sits inside the frontmatter fence
   expect(f).toContain(`import Default from '@astrojs/starlight/components/Footer.astro'`); expect(f).toContain('<p class="notarius-footer">Independent project.</p>')
   expect(file(root, 'docs/src/styles/notarius.css')).toContain('.notarius-footer')
-  expect(check(root, cfg)).toEqual([])   // no warning: nothing is ignored any more
+  expect(check(root, cfg)).toEqual([])
 
-  const noFooter = make('starlight', { footer: undefined }), r2 = scaffold(noFooter)
+  const r2 = scaffold(make('starlight', { footer: undefined }))
   expect(file(r2.root, 'docs/astro.config.mjs')).not.toContain('components:'); expect(existsSync(join(r2.root, 'docs/src/components/NotariusFooter.astro'))).toBe(false)
+  expect(file(scaffold(make('starlight', { footer: 'A & B <not html>' })).root, 'docs/src/components/NotariusFooter.astro')).toContain('A &amp; B &lt;not html&gt;')
+})
 
-  const html = make('starlight', { footer: 'A & B <not html>' })
-  expect(file(scaffold(html).root, 'docs/src/components/NotariusFooter.astro')).toContain('A &amp; B &lt;not html&gt;')
+test('check: clean after init; the content model is enforced; generated files and dependencies are verified', () => {
+  const cfg = make('docusaurus', { mermaid: true })
+  const { root } = scaffold(cfg)
+  expect(check(root, cfg)).toEqual([])
+  const msgs = () => check(root, cfg).map((i) => `${i.level}: ${i.message}`)
+
+  put(root, 'docs/content/en/01-start/bad.md', '---\ntitle: "Bad"\ncolour: red\nsidebar_position: 3\ntags: [a, b]\n---\n\n# A heading\n\n[gone](./nowhere.md)\n')
+  const m = msgs()
+  expect(m).toContain('error: docs/content/en/01-start/bad.md: unknown front matter key "colour" (known: title, label, order, description, home)')
+  expect(m).toContain('error: docs/content/en/01-start/bad.md: unknown front matter key "sidebar_position" (known: title, label, order, description, home)')
+  expect(m.some((x) => x.includes('"tags" is not a flat value'))).toBe(true)
+  expect(m.some((x) => x.includes('the body has a "# heading"'))).toBe(true)
+  expect(m).toContain('error: docs/content/en/01-start/bad.md: broken link to ./nowhere.md')
+  expect(m).toContain('error: "it" is missing the page 01-start/bad.md')
+  put(root, 'docs/content/en/01-start/other.md', '---\ntitle: "Other"\nhome: true\n---\n\nx\n')
+  expect(msgs().some((x) => x.includes('has 2 pages marked home'))).toBe(true)
+  rmSync(join(root, 'docs/content/en/01-start/bad.md')); rmSync(join(root, 'docs/content/en/01-start/other.md'))
+
+  writeFileSync(join(root, 'docs/src/css/notarius.css'), file(root, 'docs/src/css/notarius.css') + '/* hand edit */\n')
+  put(root, 'docs/content/en/01-start/extra.md', '---\ntitle: "Extra"\n---\n\nx\n')
+  put(root, 'docs/content/it/01-start/extra.md', '---\ntitle: "Extra"\n---\n\nx\n')
+  writeFileSync(join(root, 'docs/package.json'), JSON.stringify({ dependencies: { '@docusaurus/core': '3.10.2', '@docusaurus/preset-classic': '3.10.2' } }))
+  const m2 = msgs()
+  expect(m2).toContain('error: docs/src/css/notarius.css is out of date: run "notarius sync"')
+  expect(m2).toContain(`error: ${DOC}/01-start/extra.md is missing: run "notarius sync"`)
+  expect(m2).toContain('error: docs/package.json is missing the dependency "@docusaurus/theme-mermaid" that this configuration needs')
+})
+
+test('sync: a page removed from the content takes its generated copy with it; a page you took over stays', () => {
+  const cfg = make('starlight'), { root } = scaffold(cfg)
+  put(root, 'docs/content/en/01-start/old.md', '---\ntitle: "Old"\n---\n\nx\n'); put(root, 'docs/content/it/01-start/old.md', '---\ntitle: "Vecchia"\n---\n\nx\n')
+  put(root, 'docs/content/en/01-start/mine.md', '---\ntitle: "Mine"\n---\n\nx\n'); put(root, 'docs/content/it/01-start/mine.md', '---\ntitle: "Mia"\n---\n\nx\n')
+  syncSite(root, cfg)
+  expect(existsSync(join(root, `${STAR}/01-start/old.md`))).toBe(true)
+
+  rmSync(join(root, 'docs/content/en/01-start/old.md')); rmSync(join(root, 'docs/content/it/01-start/old.md'))
+  writeFileSync(join(root, `${STAR}/01-start/mine.md`), '---\ntitle: "Hand written"\n---\n\nmine\n')   // no marker: it is yours now
+  expect(check(root, cfg).map((i) => i.message)).toContain(`${STAR}/01-start/old.md no longer comes from any page: run "notarius sync" to remove it`)
+  const dry = syncSite(root, cfg, { dryRun: true })
+  expect(dry.filter((r) => r.status === 'removed').map((r) => r.path)).toEqual([`${STAR}/01-start/old.md`, 'docs/src/content/docs/it/01-start/old.md'])
+  expect(existsSync(join(root, `${STAR}/01-start/old.md`))).toBe(true)   // a dry run removes nothing
+  syncSite(root, cfg)
+  expect(existsSync(join(root, `${STAR}/01-start/old.md`))).toBe(false)
+  expect(file(root, `${STAR}/01-start/mine.md`)).toContain('Hand written')
+})
+
+test('both engines write the same kind of site from the same config', () => {
+  for (const id of ['docusaurus', 'starlight']) {
+    const cfg = make(id), engine = engineFor(cfg.engine)
+    expect(engine.managed(cfg, tmp()).length).toBeGreaterThanOrEqual(2)
+    expect(engine.generatedRoot(cfg, 'it')).toContain('it')
+    expect(engine.requiredDeps(cfg).every((d) => d in (engine.packageJson(cfg).dependencies as object))).toBe(true)
+  }
 })

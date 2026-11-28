@@ -68,3 +68,19 @@ test('astro components: the marker goes inside the frontmatter fence, and eject 
   expect(eject(root, managed)).toEqual(['F.astro'])
   expect(readFileSync(join(root, 'F.astro'), 'utf8')).toBe('---\nimport X from "x"\n---\n<X />\n')
 })
+
+test('yaml and json styles: the marker goes inside the front matter or the JSON object, and eject removes it from there', () => {
+  const root = tmp()
+  const managed: Managed[] = [
+    { path: 'p.md', content: '---\ntitle: "T"\n---\n\nbody\n', style: 'yaml' },
+    { path: 'c.json', content: '{\n  "label": "L"\n}\n', style: 'json' },
+  ]
+  sync(root, managed, [])
+  const md = readFileSync(join(root, 'p.md'), 'utf8'), json = readFileSync(join(root, 'c.json'), 'utf8')
+  expect(md.startsWith(`---\n# ${MARKER}`)).toBe(true); expect(isManaged(md)).toBe(true)
+  expect(JSON.parse(json)).toMatchObject({ label: 'L', customProps: { managedBy: expect.stringContaining(MARKER) } }); expect(isManaged(json)).toBe(true)
+  expect(sync(root, managed, []).map((r) => r.status)).toEqual(['unchanged', 'unchanged'])
+  expect(eject(root, managed).sort()).toEqual(['c.json', 'p.md'])
+  expect(readFileSync(join(root, 'p.md'), 'utf8')).toBe('---\ntitle: "T"\n---\n\nbody\n')
+  expect(JSON.parse(readFileSync(join(root, 'c.json'), 'utf8'))).toEqual({ label: 'L' })
+})

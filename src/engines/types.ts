@@ -1,17 +1,20 @@
 import type { Config, EngineId } from '../config'
 import type { Managed, Seed } from '../managed'
 
-/** What an engine must provide. Everything above this line (config, sync, check) is engine-neutral. */
+/** What an engine must provide. Everything above this line (config, content model, sync, check) is engine-neutral. */
 export interface Engine {
   id: EngineId
-  /** Files Notarius owns and rewrites. May read the site's content folders (to build a sidebar, for instance). */
+  /**
+   * Files Notarius owns and rewrites: the engine's config and theme, and every page and category of the site,
+   * translated from the neutral content into what the engine reads. May read the content (to build a sidebar).
+   */
   managed(cfg: Config, root: string): Managed[]
-  /** Files written once, when missing: starter pages, a favicon, the user's own CSS. */
+  /** Files written once, when missing: the user's own CSS, a favicon. */
   seeds(cfg: Config): Seed[]
   /** The package.json written by `init` (never touched by sync). */
   packageJson(cfg: Config): Record<string, unknown>
   /** npm packages that must be in the site's package.json for this configuration to build. */
   requiredDeps(cfg: Config): string[]
-  /** Folder holding the pages of one language, relative to the project root. */
-  contentRoot(cfg: Config, locale: string): string
+  /** Folder where the engine reads the pages of one language, relative to the project root: generated, do not edit. */
+  generatedRoot(cfg: Config, locale: string): string
 }
