@@ -18,7 +18,7 @@ test('watch: syncs at once, then when a page is added, changed or broken, and wh
 
   const reports: WatchReport[] = []
   const stop = watchSite(root, (r) => reports.push(r), { debounceMs: 30 })
-  expect(reports.length).toBe(1); expect(reports[0].error).toBeNull()   // the first sync is immediate
+  expect(await waitFor(() => reports.length === 1)).toBe(true); expect(reports[0].error).toBeNull()   // the first sync happens at once
 
   put(root, 'docs/content/en/01-start/new.md', '---\ntitle: "New"\n---\n\nHello\n')
   expect(await waitFor(() => existsSync(gen))).toBe(true)

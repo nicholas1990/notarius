@@ -5,6 +5,7 @@ import type { Config } from './config'
 import { forEachImage, linkTarget, listPages, loadPages, mapLinks, neutralRoot } from './content'
 import { engineFor } from './engines'
 import { isManaged, stamped } from './managed'
+import { checkSocial } from './social'
 import { staleFiles } from './site'
 
 export type Issue = { level: 'error' | 'warn'; message: string }
@@ -40,7 +41,7 @@ export function check(root: string, cfg: Config): Issue[] {
       if (!alt.trim()) issues.push({ level: 'warn', message: `${where(p)}: the image ${path} has no alt text` })
     })
   }
-  issues.push(...checkAssets(root, cfg, engine))
+  issues.push(...checkAssets(root, cfg, engine), ...checkSocial(root, cfg, engine))
   for (const l of cfg.locales) {
     const homes = pages.filter((p) => p.locale === l && p.home)
     if (homes.length > 1) issues.push({ level: 'error', message: `"${l}" has ${homes.length} pages marked home: ${homes.map((h) => h.rel).join(', ')}` })

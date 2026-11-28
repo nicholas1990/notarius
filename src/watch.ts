@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { type Issue, check } from './check'
 import { CONFIG_FILE, loadConfig } from './config'
 import type { Result } from './managed'
-import { syncSite } from './site'
+import { syncAll } from './site'
 
 export type WatchReport = { results: Result[]; issues: Issue[]; error: Error | null }
 
@@ -17,11 +17,13 @@ export function watchSite(root: string, onSync: (report: WatchReport) => void, o
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
 
-  const run = () => {
+  let busy: Promise<void> = Promise.resolve()   // one sync at a time: the social card is drawn asynchronously
+  const run = () => { busy = busy.then(runOnce) }
+  const runOnce = async () => {
     if (stopped) return
     try {
       const cfg = loadConfig(root)
-      const results = syncSite(root, cfg)
+      const results = await syncAll(root, cfg)
       onSync({ results, issues: check(root, cfg), error: null })   // the content problems too, while the page is still open in the editor
     } catch (e) { onSync({ results: [], issues: [], error: e as Error }) }
   }

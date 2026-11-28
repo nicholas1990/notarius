@@ -12,6 +12,8 @@ export interface Engine {
   managed(cfg: Config, root: string): Managed[]
   /** Files written once, when missing: the user's own CSS, a favicon. */
   seeds(cfg: Config, root: string): Seed[]
+  /** Where the social card picture is written, relative to the project root. */
+  socialCard(cfg: Config): { file: string }
   /** The package.json written by `init` (never touched by sync). */
   packageJson(cfg: Config): Record<string, unknown>
   /** npm packages that must be in the site's package.json for this configuration to build. */

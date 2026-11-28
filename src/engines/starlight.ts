@@ -63,7 +63,7 @@ ${cfg.mermaid ? '    mermaid(),\n' : ''}    starlight({
 ${locales}
       },
       customCss: ['./src/styles/notarius.css', './src/styles/custom.css'],${cfg.footer ? `\n      components: { Footer: './src/components/NotariusFooter.astro' },` : ''}
-      pagefind: ${cfg.search},${cfg.llms ? '\n      plugins: [starlightLlmsTxt()],' : ''}
+      pagefind: ${cfg.search},${cfg.social ? `\n      head: [\n        { tag: 'meta', attrs: { property: 'og:image', content: ${q(`${cfg.url}${cfg.baseUrl}social-card.png`)} } },\n        { tag: 'meta', attrs: { name: 'twitter:image', content: ${q(`${cfg.url}${cfg.baseUrl}social-card.png`)} } },\n        { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },\n        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },\n        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },\n      ],` : ''}${cfg.llms ? '\n      plugins: [starlightLlmsTxt()],' : ''}
 ${sidebar(cfg, root, pages)}    }),
   ],
 })
@@ -177,6 +177,7 @@ export const collections = {
 export const starlight: Engine = {
   id: 'starlight',
   generatedRoot,
+  socialCard: (cfg) => ({ file: join(cfg.dir, 'public', 'social-card.png') }),
 
   managed(cfg, root): Managed[] {
     const d = (p: string) => join(cfg.dir, p)

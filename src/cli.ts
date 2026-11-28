@@ -10,7 +10,7 @@ import { CONFIG_FILE, ENGINES, loadConfig, parseConfig } from './config'
 import { engineFor } from './engines'
 import { importDocusaurus } from './import'
 import { type Result, eject } from './managed'
-import { syncSite } from './site'
+import { syncAll } from './site'
 import { watchSite } from './watch'
 
 const HELP = `notarius: one documentation setup for many sites, with the engine of your choice.
@@ -19,7 +19,7 @@ Usage: notarius <command> [options]
 
 Commands
   init     Create notarius.json and a starter site.   --engine ${ENGINES.join('|')}  --name  --accent  --locales en,it
-                                                       --repo owner/name  --tagline  --url  --dir  --mermaid  --no-search
+                                                       --repo owner/name  --tagline  --url  --dir  --mermaid  --no-search  --no-social
   sync     Generate the engine's pages and config from the content, and plant the starter files that are missing.   --dry-run  --force
   check    Report content problems, broken links, pages missing or not translated, out-of-date files and missing dependencies.   --strict  --links (also ask every external address)
   watch    Keep the site in step: sync now, and again whenever the content or notarius.json changes.
@@ -48,7 +48,7 @@ async function main(argv: string[]): Promise<number> {
       root: { type: 'string' }, help: { type: 'boolean', short: 'h' }, verbose: { type: 'boolean', short: 'v' },
       'dry-run': { type: 'boolean' }, force: { type: 'boolean' }, strict: { type: 'boolean' }, links: { type: 'boolean' },
       engine: { type: 'string' }, from: { type: 'string' }, source: { type: 'string' }, name: { type: 'string' }, accent: { type: 'string' }, locales: { type: 'string' }, repo: { type: 'string' },
-      tagline: { type: 'string' }, url: { type: 'string' }, dir: { type: 'string' }, mermaid: { type: 'boolean' }, 'no-search': { type: 'boolean' },
+      tagline: { type: 'string' }, url: { type: 'string' }, dir: { type: 'string' }, mermaid: { type: 'boolean' }, 'no-search': { type: 'boolean' }, 'no-social': { type: 'boolean' },
     },
   })
   const cmd = positionals[0]
@@ -60,18 +60,18 @@ async function main(argv: string[]): Promise<number> {
       if (existsSync(join(root, CONFIG_FILE))) throw new Error(`${CONFIG_FILE} already exists here. Edit it, then run "notarius sync".`)
       const cfg = parseConfig({
         engine: values.engine ?? 'docusaurus', name: values.name ?? basename(root), accent: values.accent, repo: values.repo, tagline: values.tagline, url: values.url, dir: values.dir,
-        locales: values.locales ? values.locales.split(',').map((s) => s.trim()) : undefined, mermaid: values.mermaid, search: values['no-search'] ? false : undefined,
+        locales: values.locales ? values.locales.split(',').map((s) => s.trim()) : undefined, mermaid: values.mermaid, search: values['no-search'] ? false : undefined, social: !values['no-social'],
       })
       const file = {
         engine: cfg.engine, name: cfg.name, ...(cfg.tagline ? { tagline: cfg.tagline } : {}), ...(cfg.repo ? { repo: cfg.repo } : {}), ...(values.url ? { url: cfg.url } : {}),
-        accent: cfg.accent, locales: cfg.locales, ...(cfg.dir !== 'docs' ? { dir: cfg.dir } : {}), ...(cfg.mermaid ? { mermaid: true } : {}), ...(cfg.search ? {} : { search: false }),
+        accent: cfg.accent, locales: cfg.locales, ...(cfg.dir !== 'docs' ? { dir: cfg.dir } : {}), ...(cfg.mermaid ? { mermaid: true } : {}), ...(cfg.search ? {} : { search: false }), ...(cfg.social ? { social: true } : {}),
       }
       writeFileSync(join(root, CONFIG_FILE), JSON.stringify(file, null, 2) + '\n')
       const engine = engineFor(cfg.engine)
       const pkg = join(root, cfg.dir, 'package.json')
       if (!existsSync(pkg)) { mkdirSync(dirname(pkg), { recursive: true }); writeFileSync(pkg, JSON.stringify(engine.packageJson(cfg), null, 2) + '\n') }
       console.log(`Created ${CONFIG_FILE} (${cfg.engine}, ${cfg.locales.join(', ')}).`)
-      show(syncSite(root, cfg), false)
+      show(await syncAll(root, cfg), false)
       console.log(`\nNext: cd ${cfg.dir} && npm install && npm run ${cfg.engine === 'docusaurus' ? 'start' : 'dev'}`)
       return 0
     }
@@ -80,7 +80,7 @@ async function main(argv: string[]): Promise<number> {
     const engine = engineFor(cfg.engine)
 
     if (cmd === 'sync') {
-      const results = syncSite(root, cfg, { dryRun: values['dry-run'], force: values.force })
+      const results = await syncAll(root, cfg, { dryRun: values['dry-run'], force: values.force })
       if (values['dry-run']) console.log('Dry run: nothing was written.')
       show(results, !!values.verbose)
       return 0

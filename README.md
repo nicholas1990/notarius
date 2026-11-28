@@ -76,7 +76,7 @@ The generated pages carry a `Managed by Notarius` line. Edit the content, not th
 
 | Command | What it does |
 | --- | --- |
-| `init` | Creates `notarius.json` and a starter site. Options: `--engine`, `--name`, `--accent`, `--locales en,it`, `--repo owner/name`, `--tagline`, `--url`, `--dir`, `--mermaid`, `--no-search`. |
+| `init` | Creates `notarius.json` and a starter site. Options: `--engine`, `--name`, `--accent`, `--locales en,it`, `--repo owner/name`, `--tagline`, `--url`, `--dir`, `--mermaid`, `--no-search`, `--no-social`. |
 | `sync` | Generates the engine's pages and config from the content, and plants the starter files that are missing. `--dry-run` shows what would change; `--force` takes over a file that is not managed. |
 | `check` | Reports content problems, broken links and images, pages missing in a language (or left untranslated: the same text in two languages), out-of-date or missing generated files, and missing npm dependencies. `--strict` also fails on warnings. `--links` also asks every external address once: a page that is gone (404, 410) is an error, a server that fails or does not answer a warning. |
 | `watch` | Keeps the site in step while you write: syncs now, and again whenever `docs/content/` or `notarius.json` changes, and prints what `check` finds. |
@@ -125,6 +125,7 @@ In Docusaurus the front matter title is the sidebar name and the heading is writ
 | `dir` | `docs` | Folder of the site, inside the project |
 | `footer` | none | Text shown at the bottom of every page: one string, or one per language. Docusaurus has a footer setting (other languages use a theme translation); for Starlight Notarius writes a small component that wraps the default footer |
 | `branch` | `main` | The branch the "Edit this page" links point to (Docusaurus) |
+| `social` | `false` (`init` writes `true`) | Draw the picture shown when a page is shared (Open Graph and Twitter cards): name, tagline and repository on the accent colour, 1200 x 630. Written to `static/img/social-card.png` (Docusaurus) or `public/social-card.png` (Starlight), and referenced in the page head |
 | `llms` | `false` | Write `llms.txt` and `llms-full.txt`, so assistants can read the docs without parsing HTML. Docusaurus uses [docusaurus-plugin-llms](https://github.com/rachfop/docusaurus-plugin-llms) (one set per language); Starlight uses [starlight-llms-txt](https://github.com/delucis/starlight-llms-txt) (default language only). Needs the plugin's npm package |
 | `faster` | `true` | Docusaurus only: [Docusaurus Faster](https://docusaurus.io/blog/releases/3.6#docusaurus-faster) (rspack, swc, lightning CSS), which `future.v4` turns on. `false` opts out (a real build went from 11 s to 125 s). Needs `@docusaurus/faster` |
 
@@ -139,6 +140,7 @@ Beyond the config, theme and pages, the generated `docusaurus.config.ts` turns o
 - **"Edit this page"** links to the page in `docs/content/`, which is what to change, not the generated copy.
 - **Code highlighting** for the languages your fenced blocks use (TOML, Dockerfile, Rust...), found by reading the pages.
 - **Reading comfort:** a sidebar that can be hidden and collapses other sections, a table of contents down to level 4, light or dark following the system, a `theme-color` for mobile browsers.
+- **A social card** for shared links, drawn from the site's name, tagline and colour (see `social`), with the Open Graph and Twitter tags.
 - **A footer per language**, and local search with highlighted terms when `search` is on.
 
 ## What is managed, what is yours
@@ -165,6 +167,10 @@ bun install
 bun run check   # types, lint, tests
 ```
 
+## The social card
+
+The picture is drawn as an SVG and turned into a PNG by [resvg](https://github.com/yisibl/resvg-js) running as WebAssembly, so it comes out the same on every machine, with the font [Inter](https://rsms.me/inter/) that travels with Notarius (`assets/fonts/`). Drawing takes about 100 ms. `sync` redraws it only when the name, tagline, colour or repository changes: a small `.notarius-social.json` next to the site records what it was drawn from, and `check` compares that, not the bytes of the PNG. A `social-card.png` you put there yourself is left alone.
+
 ## Licence
 
-MIT
+MIT. The social card font, Inter, is under the [SIL Open Font License](assets/fonts/OFL.txt); resvg is MPL-2.0.

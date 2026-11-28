@@ -123,7 +123,7 @@ ${themes.length ? `\n  themes: [${themes.join(', ')}],\n` : ''}
   ],
 
   themeConfig: {
-    colorMode: {respectPrefersColorScheme: true},
+    colorMode: {respectPrefersColorScheme: true},${cfg.social ? `\n    image: 'img/social-card.png', // shown when a page is shared; drawn by Notarius\n    metadata: [{name: 'twitter:card', content: 'summary_large_image'}, {property: 'og:image:width', content: '1200'}, {property: 'og:image:height', content: '630'}],` : ''}
     docs: {sidebar: {hideable: true, autoCollapseCategories: true}},
     tableOfContents: {minHeadingLevel: 2, maxHeadingLevel: 4},
     navbar: {
@@ -207,6 +207,7 @@ function categoryContent(raw: string, rel: string): string {
 export const docusaurus: Engine = {
   id: 'docusaurus',
   generatedRoot,
+  socialCard: (cfg) => ({ file: join(cfg.dir, 'static', 'img', 'social-card.png') }),
 
   managed(cfg, root): Managed[] {
     const d = (p: string) => join(cfg.dir, p)
