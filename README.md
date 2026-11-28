@@ -78,7 +78,7 @@ The generated pages carry a `Managed by Notarius` line. Edit the content, not th
 | --- | --- |
 | `init` | Creates `notarius.json` and a starter site. Options: `--engine`, `--name`, `--accent`, `--locales en,it`, `--repo owner/name`, `--tagline`, `--url`, `--dir`, `--mermaid`, `--no-search`. |
 | `sync` | Generates the engine's pages and config from the content, and plants the starter files that are missing. `--dry-run` shows what would change; `--force` takes over a file that is not managed. |
-| `check` | Reports content problems, broken links, pages missing in a language, out-of-date or missing generated files, and missing npm dependencies. `--strict` also fails on warnings. |
+| `check` | Reports content problems, broken links and images, pages missing in a language (or left untranslated: the same text in two languages), out-of-date or missing generated files, and missing npm dependencies. `--strict` also fails on warnings. `--links` also asks every external address once: a page that is gone (404, 410) is an error, a server that fails or does not answer a warning. |
 | `watch` | Keeps the site in step while you write: syncs now, and again whenever `docs/content/` or `notarius.json` changes, and prints what `check` finds. |
 | `dev` | `watch`, and also starts the engine's own development server in the site folder (`npm run start` or `dev`). The page you edit is regenerated and the browser reloads. |
 | `import` | Brings an existing Docusaurus site's pages into the content model. `--from docusaurus`, `--source <folder>`, `--force`. |
@@ -126,7 +126,7 @@ In Docusaurus the front matter title is the sidebar name and the heading is writ
 | `footer` | none | Text shown at the bottom of every page: one string, or one per language. Docusaurus has a footer setting (other languages use a theme translation); for Starlight Notarius writes a small component that wraps the default footer |
 | `branch` | `main` | The branch the "Edit this page" links point to (Docusaurus) |
 | `llms` | `false` | Write `llms.txt` and `llms-full.txt`, so assistants can read the docs without parsing HTML. Docusaurus uses [docusaurus-plugin-llms](https://github.com/rachfop/docusaurus-plugin-llms) (one set per language); Starlight uses [starlight-llms-txt](https://github.com/delucis/starlight-llms-txt) (default language only). Needs the plugin's npm package |
-| `faster` | `true` | Docusaurus only: build with [Docusaurus Faster](https://docusaurus.io/blog/releases/3.6#docusaurus-faster) (rspack, swc, lightning CSS). Needs `@docusaurus/faster` |
+| `faster` | `true` | Docusaurus only: [Docusaurus Faster](https://docusaurus.io/blog/releases/3.6#docusaurus-faster) (rspack, swc, lightning CSS), which `future.v4` turns on. `false` opts out (a real build went from 11 s to 125 s). Needs `@docusaurus/faster` |
 
 Unknown keys are an error, so a typo does not silently do nothing.
 
@@ -134,7 +134,7 @@ Unknown keys are an error, so a typo does not silently do nothing.
 
 Beyond the config, theme and pages, the generated `docusaurus.config.ts` turns on what a documentation site should have:
 
-- **Fast builds:** Docusaurus Faster (about five times quicker on a small site) and the `future.v4` flag.
+- **Fast builds:** the `future.v4` flag, which turns on Docusaurus Faster (several times quicker, and 10 times on a site with search and diagrams).
 - **A strict build:** a broken link, a broken `#anchor` or two pages on one address fail the build.
 - **"Edit this page"** links to the page in `docs/content/`, which is what to change, not the generated copy.
 - **Code highlighting** for the languages your fenced blocks use (TOML, Dockerfile, Rust...), found by reading the pages.
