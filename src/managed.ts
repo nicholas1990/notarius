@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 /** A file Notarius owns and rewrites on every sync. It carries a first-line marker so it is recognisable. */
-export type Managed = { path: string; content: string; style: 'slash' | 'block' | 'astro' | 'yaml' | 'json' }
+export type Managed = { path: string; content: string; style: 'slash' | 'block' | 'astro' | 'yaml' | 'json' | 'raw' }
 /** A file written once, when it is missing, and never touched again: from then on it is the site's own. */
 export type Seed = { path: string; content: string }
 
@@ -17,6 +17,7 @@ export const header = (style: Managed['style']) => (style === 'block' ? `/* ${NO
 export function stamped(f: Managed): string {
   if (f.style === 'astro' || f.style === 'yaml') return `---\n${header(f.style)}${f.content.replace(/^---\n/, '')}`
   if (f.style === 'json') return `{\n  "customProps": { "managedBy": ${JSON.stringify(NOTE)} },\n${f.content.replace(/^\{\n/, '')}`
+  if (f.style === 'raw') return f.content   // the content carries the marker itself, on one of its first two lines
   return header(f.style) + f.content
 }
 export const isManaged = (text: string) => text.split('\n', 2).some((l) => l.includes(MARKER))

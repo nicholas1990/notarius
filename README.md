@@ -101,7 +101,7 @@ In Docusaurus the front matter title is the sidebar name and the heading is writ
   "accent": "#7c3aed",
   "locales": ["en", "it"],
   "mermaid": true,
-  "footer": "my-project is an independent project."
+  "footer": { "en": "my-project is an independent project.", "it": "my-project è un progetto indipendente." }
 }
 ```
 
@@ -117,9 +117,22 @@ In Docusaurus the front matter title is the sidebar name and the heading is writ
 | `mermaid` | `false` | Mermaid diagrams |
 | `search` | `true` | Local search |
 | `dir` | `docs` | Folder of the site, inside the project |
-| `footer` | none | Text shown at the bottom of every page. Docusaurus has a footer setting; for Starlight Notarius writes a small component that wraps the default footer |
+| `footer` | none | Text shown at the bottom of every page: one string, or one per language. Docusaurus has a footer setting (other languages use a theme translation); for Starlight Notarius writes a small component that wraps the default footer |
+| `branch` | `main` | The branch the "Edit this page" links point to (Docusaurus) |
+| `faster` | `true` | Docusaurus only: build with [Docusaurus Faster](https://docusaurus.io/blog/releases/3.6#docusaurus-faster) (rspack, swc, lightning CSS). Needs `@docusaurus/faster` |
 
 Unknown keys are an error, so a typo does not silently do nothing.
+
+## What the Docusaurus engine sets up
+
+Beyond the config, theme and pages, the generated `docusaurus.config.ts` turns on what a documentation site should have:
+
+- **Fast builds:** Docusaurus Faster (about five times quicker on a small site) and the `future.v4` flag.
+- **A strict build:** a broken link, a broken `#anchor` or two pages on one address fail the build.
+- **"Edit this page"** links to the page in `docs/content/`, which is what to change, not the generated copy.
+- **Code highlighting** for the languages your fenced blocks use (TOML, Dockerfile, Rust...), found by reading the pages.
+- **Reading comfort:** a sidebar that can be hidden and collapses other sections, a table of contents down to level 4, light or dark following the system, a `theme-color` for mobile browsers.
+- **A footer per language**, and local search with highlighted terms when `search` is on.
 
 ## What is managed, what is yours
 

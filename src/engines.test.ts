@@ -89,19 +89,50 @@ test('starlight: the same neutral pages become index.md, sidebar order/label, si
   expect(file(root, 'docs/src/styles/notarius.css')).toContain('--sl-color-accent: #d9480f;')
 })
 
-test('starlight: the footer text is not lost: it goes in a managed component wrapping the default footer', () => {
-  const cfg = make('starlight')
+test('starlight: the footer text is not lost: it goes in a managed component wrapping the default footer, per language', () => {
+  const cfg = make('starlight', { footer: { en: 'Independent project.', it: 'Progetto indipendente.' } })
   const { root } = scaffold(cfg)
   const c = file(root, 'docs/astro.config.mjs'), f = file(root, 'docs/src/components/NotariusFooter.astro')
   expect(c).toContain(`components: { Footer: './src/components/NotariusFooter.astro' }`)
   expect(f.startsWith('---\n// Managed by Notarius')).toBe(true)   // the marker sits inside the frontmatter fence
-  expect(f).toContain(`import Default from '@astrojs/starlight/components/Footer.astro'`); expect(f).toContain('<p class="notarius-footer">Independent project.</p>')
+  expect(f).toContain(`import Default from '@astrojs/starlight/components/Footer.astro'`)
+  expect(f).toContain(`{"en":"Independent project.","it":"Progetto indipendente."}`); expect(f).toContain('Astro.currentLocale')
   expect(file(root, 'docs/src/styles/notarius.css')).toContain('.notarius-footer')
   expect(check(root, cfg)).toEqual([])
 
   const r2 = scaffold(make('starlight', { footer: undefined }))
   expect(file(r2.root, 'docs/astro.config.mjs')).not.toContain('components:'); expect(existsSync(join(r2.root, 'docs/src/components/NotariusFooter.astro'))).toBe(false)
-  expect(file(scaffold(make('starlight', { footer: 'A & B <not html>' })).root, 'docs/src/components/NotariusFooter.astro')).toContain('A &amp; B &lt;not html&gt;')
+  expect(file(scaffold(make('starlight')).root, 'docs/src/components/NotariusFooter.astro')).toContain(`{"en":"Independent project.","it":"Independent project."}`)   // one string is used for every language
+})
+
+test('docusaurus: strict build, Docusaurus Faster, edit links to the content, theme options and head tag', () => {
+  const cfg = make('docusaurus', { branch: 'develop' }), { root } = scaffold(cfg)
+  const c = file(root, 'docs/docusaurus.config.ts')
+  for (const want of [`onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, `onDuplicateRoutes: 'throw'`, 'v4: true', 'faster: true', `name: 'theme-color', content: "#d9480f"`,
+    `colorMode: {respectPrefersColorScheme: true}`, `sidebar: {hideable: true, autoCollapseCategories: true}`, 'maxHeadingLevel: 4', 'explicitSearchResultPath: true']) expect(c).toContain(want)
+  expect(c).toContain(`editUrl: ({locale, docPath}) => "https://github.com/me/demo/edit/develop/docs/content/" + locale + '/' + docPath`)
+  const pkg = engineFor('docusaurus').packageJson(cfg) as any
+  expect(pkg.dependencies['@docusaurus/faster']).toBe('3.10.2')
+
+  const off = file(scaffold(make('docusaurus', { faster: false, repo: undefined })).root, 'docs/docusaurus.config.ts')
+  expect(off).not.toContain('faster:'); expect(off).not.toContain('editUrl'); expect(off).toContain('v4: true')
+  expect(engineFor('docusaurus').requiredDeps(make('docusaurus', { faster: false }))).not.toContain('@docusaurus/faster')
+})
+
+test('docusaurus: the code languages come from the fenced blocks in the pages, and a footer that differs by language is a theme translation', () => {
+  const cfg = make('docusaurus', { footer: { en: 'Independent project.', it: 'Progetto indipendente.' } }), { root } = scaffold(cfg)
+  put(root, 'docs/content/en/01-start/code.md', '---\ntitle: "Code"\n---\n\n```toml\na = 1\n```\n\n```Dockerfile\nFROM x\n```\n\n```rs\nfn main() {}\n```\n\n```text\nplain\n```\n')
+  put(root, 'docs/content/it/01-start/code.md', '---\ntitle: "Codice"\n---\n\nx\n')
+  syncSite(root, cfg)
+  const c = file(root, 'docs/docusaurus.config.ts')
+  expect(c).toContain('additionalLanguages: ["bash","docker","json","rust","toml"]')
+  expect(c).toContain('copyright: "Independent project."')
+  const footer = file(root, 'docs/i18n/it/docusaurus-theme-classic/footer.json')
+  expect(JSON.parse(footer).copyright.message).toBe('Progetto indipendente.'); expect(footer.split('\n')[1]).toContain('Managed by Notarius')
+  expect(existsSync(join(root, 'docs/i18n/en/docusaurus-theme-classic/footer.json'))).toBe(false)   // the default language is in the config
+  expect(check(root, cfg)).toEqual([])
+  const same = scaffold(make('docusaurus'))   // one string for every language: nothing to translate
+  expect(existsSync(join(same.root, 'docs/i18n/it/docusaurus-theme-classic/footer.json'))).toBe(false)
 })
 
 test('check: clean after init; the content model is enforced; generated files and dependencies are verified', () => {

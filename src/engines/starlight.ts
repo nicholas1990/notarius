@@ -97,15 +97,18 @@ ${cfg.footer ? `
 ` : ''}`
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-/** Starlight has no footer text setting, so the text goes in a component that wraps the default footer. */
-const footerComponent = (text: string) => `---
+/**
+ * Starlight has no footer text setting, so the text goes in a component that wraps the default footer.
+ * The text of every language is in the component, and the one for the current language is shown.
+ */
+const footerComponent = (texts: Record<string, string>) => `---
 import Default from '@astrojs/starlight/components/Footer.astro';
+const texts: Record<string, string> = ${JSON.stringify(texts)};
+const text = texts[Astro.currentLocale ?? ''] ?? '';
 ---
 
 <Default {...Astro.props}><slot /></Default>
-<p class="notarius-footer">${escapeHtml(text)}</p>
+{text && <p class="notarius-footer">{text}</p>}
 `
 
 // Starlight's asides are note, tip, caution and danger. The neutral pages may also say info and warning (Docusaurus

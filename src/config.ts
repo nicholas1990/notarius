@@ -19,12 +19,16 @@ export type Config = {
   mermaid: boolean
   search: boolean
   dir: string
-  footer: string | null
+  /** The footer text of each language (the same text everywhere when notarius.json gives one string). */
+  footer: Record<string, string> | null
+  branch: string
+  /** Docusaurus only: build with Docusaurus Faster (rspack + swc). */
+  faster: boolean
 }
 
 export const CONFIG_FILE = 'notarius.json'
 
-const KEYS = ['engine', 'name', 'tagline', 'url', 'baseUrl', 'repo', 'accent', 'locales', 'defaultLocale', 'mermaid', 'search', 'dir', 'footer', '$schema']
+const KEYS = ['engine', 'name', 'tagline', 'url', 'baseUrl', 'repo', 'accent', 'locales', 'defaultLocale', 'mermaid', 'search', 'dir', 'footer', 'branch', 'faster', '$schema']
 const LABELS: Record<string, string> = { en: 'English', it: 'Italiano', fr: 'Français', de: 'Deutsch', es: 'Español', pt: 'Português', nl: 'Nederlands' }
 
 export const labelFor = (locale: string) => LABELS[locale] ?? locale
@@ -71,13 +75,27 @@ export function parseConfig(raw: unknown): Config {
   const dir = str('dir', 'docs')!
   if (dir.startsWith('/') || dir.split('/').includes('..')) problems.push('"dir" must be a folder inside the project')
 
+  let footer: Record<string, string> | null = null
+  if (o.footer !== undefined && o.footer !== null) {
+    if (typeof o.footer === 'string' && o.footer.trim()) footer = Object.fromEntries(locales.map((l) => [l, o.footer as string]))
+    else if (o.footer && typeof o.footer === 'object' && !Array.isArray(o.footer)) {
+      const map = o.footer as Record<string, unknown>
+      for (const [k, v] of Object.entries(map)) {
+        if (!locales.includes(k)) problems.push(`"footer" has a text for "${k}", which is not one of "locales"`)
+        else if (typeof v !== 'string' || !v.trim()) problems.push(`"footer.${k}" must be a non-empty string`)
+      }
+      if (typeof map[defaultLocale] !== 'string') problems.push(`"footer" needs a text for the default language "${defaultLocale}"`)
+      else footer = Object.fromEntries(locales.map((l) => [l, typeof map[l] === 'string' ? (map[l] as string) : (map[defaultLocale] as string)]))
+    } else problems.push('"footer" must be a text, or an object with a text per language')
+  }
+
   const [owner, repoName] = (repo ?? '').split('/')
   const url = str('url', repo ? `https://${owner}.github.io` : 'https://example.com')!
   const baseUrl = str('baseUrl', repo ? `/${repoName}/` : '/')!
   if (!baseUrl.startsWith('/') || !baseUrl.endsWith('/')) problems.push('"baseUrl" must start and end with /')
 
   if (problems.length) throw new Error(`Invalid ${CONFIG_FILE}:\n- ${problems.join('\n- ')}`)
-  return { engine: engine!, name: name!, tagline: str('tagline', '')!, url, baseUrl, repo, accent: accent.toLowerCase(), locales, defaultLocale, mermaid: bool('mermaid', false), search: bool('search', true), dir, footer: str('footer') ?? null }
+  return { engine: engine!, name: name!, tagline: str('tagline', '')!, url, baseUrl, repo, accent: accent.toLowerCase(), locales, defaultLocale, mermaid: bool('mermaid', false), search: bool('search', true), dir, footer, branch: str('branch', 'main')!, faster: bool('faster', true) }
 }
 
 export function loadConfig(root: string): Config {

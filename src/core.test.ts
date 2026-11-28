@@ -24,6 +24,10 @@ test('config: defaults are filled from the repo, and every problem is listed at 
   const msg = (() => { try { parseConfig({ engine: 'gatsby', accent: 'red', locales: ['english'], defaultLocale: 'fr', dir: '../x', colour: 1 }) } catch (e) { return (e as Error).message } return '' })()
   for (const part of ['unknown key "colour"', '"engine"', '"name" is required', '"accent"', '"locales"', '"dir"']) expect(msg).toContain(part)
   expect(() => parseConfig({ engine: 'docusaurus', name: 'x', locales: ['en', 'it'], defaultLocale: 'fr' })).toThrow('"defaultLocale"')
+  const f = (footer: unknown) => parseConfig({ engine: 'docusaurus', name: 'x', locales: ['en', 'it'], footer }).footer
+  expect(f('Same')).toEqual({ en: 'Same', it: 'Same' }); expect(f({ en: 'One' })).toEqual({ en: 'One', it: 'One' }); expect(f({ en: 'One', it: 'Uno' })).toEqual({ en: 'One', it: 'Uno' }); expect(f(undefined)).toBeNull()
+  expect(() => f({ it: 'Solo' })).toThrow('default language "en"'); expect(() => f({ en: 'x', fr: 'y' })).toThrow('"fr"'); expect(() => f(3)).toThrow('"footer" must be')
+  expect(parseConfig({ engine: 'docusaurus', name: 'x' })).toMatchObject({ branch: 'main', faster: true })
 })
 
 test('sync: creates, updates only managed files, leaves a file without the marker alone, seeds once', () => {

@@ -4,7 +4,7 @@ import { darkShades, shades } from '../colors'
 import { type Config, labelFor } from '../config'
 import { type Page, listFiles, loadPages, neutralRoot, pageTitle } from '../content'
 import { yamlValue } from '../frontmatter'
-import type { Managed, Seed } from '../managed'
+import { MARKER, type Managed, type Seed } from '../managed'
 import { faviconSvg, packageName, pretty, q } from './common'
 import type { Engine } from './types'
 
@@ -19,16 +19,32 @@ function faviconFile(cfg: Config, root: string): string {
   return ['favicon.ico', 'favicon.png', 'favicon.svg'].find((f) => existsSync(join(root, cfg.dir, 'static', 'img', f))) ?? 'favicon.svg'
 }
 
-function configTs(cfg: Config, favicon: string): string {
+/** Prism languages Docusaurus does not bundle, by the names Markdown fences use. Only the ones a site's pages use are loaded. */
+const PRISM_EXTRA: Record<string, string> = {
+  toml: 'toml', ini: 'ini', properties: 'properties', docker: 'docker', dockerfile: 'docker', nginx: 'nginx', powershell: 'powershell', ps1: 'powershell',
+  java: 'java', rust: 'rust', rs: 'rust', kotlin: 'kotlin', kt: 'kotlin', swift: 'swift', php: 'php', ruby: 'ruby', rb: 'ruby', csharp: 'csharp', cs: 'csharp',
+  lua: 'lua', hcl: 'hcl', tf: 'hcl', protobuf: 'protobuf', proto: 'protobuf', http: 'http', batch: 'batch', scala: 'scala', dart: 'dart', elixir: 'elixir', nix: 'nix', zig: 'zig',
+}
+
+/** The languages of the fenced code blocks in the pages, beyond what Docusaurus bundles, for `additionalLanguages`. */
+export function codeLanguages(pages: Page[]): string[] {
+  const found = new Set<string>(['bash', 'json'])
+  for (const p of pages) for (const m of p.body.matchAll(/^[ \t]*(?:```|~~~)\s*([\w#+-]+)/gm)) { const l = PRISM_EXTRA[m[1].toLowerCase()]; if (l) found.add(l) }
+  return [...found].sort()
+}
+
+function configTs(cfg: Config, favicon: string, pages: Page[]): string {
   const themes: string[] = []
   if (cfg.mermaid) themes.push(`'@docusaurus/theme-mermaid'`)
-  if (cfg.search) themes.push(`['@easyops-cn/docusaurus-search-local', {hashed: true, language: ${JSON.stringify(cfg.locales)}, docsRouteBasePath: '/', indexBlog: false}]`)
+  if (cfg.search) themes.push(`['@easyops-cn/docusaurus-search-local', {hashed: true, language: ${JSON.stringify(cfg.locales)}, docsRouteBasePath: '/', indexBlog: false, explicitSearchResultPath: true, highlightSearchTermsOnTargetPage: true}]`)
   const [owner, repoName] = (cfg.repo ?? '').split('/')
   const localeConfigs = cfg.locales.map((l) => `${q(l)}: {label: ${q(labelFor(l))}, htmlLang: ${q(l)}}`).join(', ')
   const navItems = [
     ...(cfg.locales.length > 1 ? [`{type: 'localeDropdown', position: 'right'}`] : []),
     ...(cfg.repo ? [`{href: ${q(`https://github.com/${cfg.repo}`)}, label: 'GitHub', position: 'right'}`] : []),
   ]
+  const editUrl = cfg.repo ? `\n          // "Edit this page" opens the page in content/, which is what to change, not the generated copy.\n          editUrl: ({locale, docPath}) => ${q(`https://github.com/${cfg.repo}/edit/${cfg.branch}/${cfg.dir}/content/`)} + locale + '/' + docPath,` : ''
+  const footer = cfg.footer?.[cfg.defaultLocale]
   return `import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
@@ -50,11 +66,18 @@ const config: Config = {
     localeConfigs: {${localeConfigs}},
   },
 
+  // Strict: a broken link, a broken #anchor or two pages on one address fail the build instead of shipping.
   onBrokenLinks: 'throw',
+  onBrokenAnchors: 'throw',
+  onDuplicateRoutes: 'throw',
   markdown: {
     format: 'detect', // .md stays CommonMark: { and < in text do not break the build
     ${cfg.mermaid ? 'mermaid: true,\n    ' : ''}hooks: {onBrokenMarkdownLinks: 'throw'},
   },
+  future: {
+    v4: true, // opt in to the behaviour Docusaurus 4 will have (CSS cascade layers, cleaner head tags)${cfg.faster ? '\n    faster: true, // rspack, swc and lightning CSS: much faster builds' : ''}
+  },
+  headTags: [{tagName: 'meta', attributes: {name: 'theme-color', content: ${q(cfg.accent)}}}],
 ${themes.length ? `\n  themes: [${themes.join(', ')}],\n` : ''}
   presets: [
     [
@@ -63,7 +86,7 @@ ${themes.length ? `\n  themes: [${themes.join(', ')}],\n` : ''}
         docs: {
           path: ${q(generatedRoot({ ...cfg, dir: '.' }, cfg.defaultLocale))},
           routeBasePath: '/',
-          sidebarPath: './sidebars.ts',
+          sidebarPath: './sidebars.ts',${editUrl}
         },
         blog: false,
         theme: {customCss: ['./src/css/notarius.css', './src/css/custom.css']},
@@ -72,14 +95,17 @@ ${themes.length ? `\n  themes: [${themes.join(', ')}],\n` : ''}
   ],
 
   themeConfig: {
+    colorMode: {respectPrefersColorScheme: true},
+    docs: {sidebar: {hideable: true, autoCollapseCategories: true}},
+    tableOfContents: {minHeadingLevel: 2, maxHeadingLevel: 4},
     navbar: {
       title: ${q(cfg.name)},
       items: [${navItems.join(', ')}],
     },
     footer: {
-      style: 'dark',${cfg.footer ? `\n      copyright: ${q(cfg.footer)},` : ''}
+      style: 'dark',${footer ? `\n      copyright: ${q(footer)},` : ''}
     },
-    prism: {theme: prismThemes.github, darkTheme: prismThemes.dracula, additionalLanguages: ['bash', 'json']},
+    prism: {theme: prismThemes.github, darkTheme: prismThemes.dracula, additionalLanguages: ${JSON.stringify(codeLanguages(pages))}},
   } satisfies Preset.ThemeConfig,
 };
 
@@ -156,17 +182,25 @@ export const docusaurus: Engine = {
 
   managed(cfg, root): Managed[] {
     const d = (p: string) => join(cfg.dir, p)
+    const pages = loadPages(root, cfg)
     const files: Managed[] = [
-      { path: d('docusaurus.config.ts'), content: configTs(cfg, faviconFile(cfg, root)), style: 'slash' },
+      { path: d('docusaurus.config.ts'), content: configTs(cfg, faviconFile(cfg, root), pages), style: 'slash' },
       { path: d('sidebars.ts'), content: SIDEBARS, style: 'slash' },
       { path: d('src/css/notarius.css'), content: themeCss(cfg), style: 'block' },
     ]
-    for (const p of loadPages(root, cfg)) files.push({ path: join(generatedRoot(cfg, p.locale), p.rel), content: pageContent(p), style: 'yaml' })
+    for (const p of pages) files.push({ path: join(generatedRoot(cfg, p.locale), p.rel), content: pageContent(p), style: 'yaml' })
     for (const l of cfg.locales) {
       const base = join(root, neutralRoot(cfg, l))
       for (const rel of listFiles(base, (n) => n === '_category_.json')) {
         files.push({ path: join(generatedRoot(cfg, l), rel), content: categoryContent(readFileSync(join(base, rel), 'utf8'), rel), style: 'json' })
       }
+    }
+    // A footer that differs in another language is a theme translation: Docusaurus reads it from footer.json.
+    for (const l of cfg.locales) {
+      const text = cfg.footer?.[l]
+      if (!text || l === cfg.defaultLocale || text === cfg.footer?.[cfg.defaultLocale]) continue
+      const entry = { message: text, description: `${MARKER} (notarius sync). The copyright line of the footer, from notarius.json.` }
+      files.push({ path: d(join('i18n', l, 'docusaurus-theme-classic', 'footer.json')), content: `{\n  "copyright": ${JSON.stringify(entry)}\n}\n`, style: 'raw' })
     }
     return files
   },
@@ -185,6 +219,7 @@ export const docusaurus: Engine = {
     const deps: Record<string, string> = {
       '@docusaurus/core': V, '@docusaurus/preset-classic': V, '@mdx-js/react': '^3.0.0', clsx: '^2.0.0', 'prism-react-renderer': '^2.3.0', react: '^19.0.0', 'react-dom': '^19.0.0',
     }
+    if (cfg.faster) deps['@docusaurus/faster'] = V
     if (cfg.mermaid) deps['@docusaurus/theme-mermaid'] = V
     if (cfg.search) deps['@easyops-cn/docusaurus-search-local'] = '^0.55.3'
     return {
@@ -199,6 +234,6 @@ export const docusaurus: Engine = {
   },
 
   requiredDeps(cfg) {
-    return ['@docusaurus/core', '@docusaurus/preset-classic', ...(cfg.mermaid ? ['@docusaurus/theme-mermaid'] : []), ...(cfg.search ? ['@easyops-cn/docusaurus-search-local'] : [])]
+    return ['@docusaurus/core', '@docusaurus/preset-classic', ...(cfg.faster ? ['@docusaurus/faster'] : []), ...(cfg.mermaid ? ['@docusaurus/theme-mermaid'] : []), ...(cfg.search ? ['@easyops-cn/docusaurus-search-local'] : [])]
   },
 }
