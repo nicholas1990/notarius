@@ -76,6 +76,8 @@ The generated pages carry a `Managed by Notarius` line. Edit the content, not th
 | `init` | Creates `notarius.json` and a starter site. Options: `--engine`, `--name`, `--accent`, `--locales en,it`, `--repo owner/name`, `--tagline`, `--url`, `--dir`, `--mermaid`, `--no-search`. |
 | `sync` | Generates the engine's pages and config from the content, and plants the starter files that are missing. `--dry-run` shows what would change; `--force` takes over a file that is not managed. |
 | `check` | Reports content problems, broken links, pages missing in a language, out-of-date or missing generated files, and missing npm dependencies. `--strict` also fails on warnings. |
+| `watch` | Keeps the site in step while you write: syncs now, and again whenever `docs/content/` or `notarius.json` changes, and prints what `check` finds. |
+| `dev` | `watch`, and also starts the engine's own development server in the site folder (`npm run start` or `dev`). The page you edit is regenerated and the browser reloads. |
 | `import` | Brings an existing Docusaurus site's pages into the content model. `--from docusaurus`, `--source <folder>`, `--force`. |
 | `eject` | Stops managing the files: removes the marker, so the site is a plain Docusaurus or Starlight site that Notarius leaves alone. |
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -8,6 +9,7 @@ import { engineFor } from './engines'
 import { importDocusaurus } from './import'
 import { type Result, eject } from './managed'
 import { syncSite } from './site'
+import { watchSite } from './watch'
 
 const HELP = `notarius: one documentation setup for many sites, with the engine of your choice.
 
@@ -18,6 +20,8 @@ Commands
                                                        --repo owner/name  --tagline  --url  --dir  --mermaid  --no-search
   sync     Generate the engine's pages and config from the content, and plant the starter files that are missing.   --dry-run  --force
   check    Report content problems, broken links, pages missing in a language, out-of-date files and missing dependencies.   --strict
+  watch    Keep the site in step: sync now, and again whenever the content or notarius.json changes.
+  dev      watch, and start the engine's own development server (npm run start / dev) in the site folder.
   import   Bring an existing Docusaurus site's pages into the content model (docs/content/<language>/).   --from docusaurus  --source <folder>  --force
   eject    Stop managing the files: the site stays as it is, Notarius leaves it alone.
 
@@ -35,7 +39,7 @@ function show(results: Result[], verbose: boolean) {
   console.log(`${n('created') + n('seeded')} created, ${n('updated')} updated, ${n('unchanged') + n('kept')} unchanged${n('removed') ? `, ${n('removed')} removed` : ''}${n('yours') ? `, ${n('yours')} left alone` : ''}`)
 }
 
-function main(argv: string[]): number {
+async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv, allowPositionals: true,
     options: {
@@ -86,6 +90,22 @@ function main(argv: string[]): number {
       console.log(issues.length ? `${errors} error(s), ${warns} warning(s)` : 'ok')
       return errors || (values.strict && warns) ? 1 : 0
     }
+    if (cmd === 'watch' || cmd === 'dev') {
+      const time = () => new Date().toTimeString().slice(0, 8)
+      const stop = watchSite(root, ({ results, issues, error }) => {
+        if (error) { console.log(`${time()} ${error.message}`); return }
+        const changed = results.filter((r) => r.status !== 'unchanged' && r.status !== 'kept')
+        const lines = [...changed.map((r) => `${MARK[r.status]} ${r.path}`), ...issues.map((i) => `${i.level === 'error' ? 'error' : 'warn '} ${i.message}`)]
+        console.log(`${time()} ${lines.length ? lines.join('\n         ') : 'in step, no problems'}`)
+      })
+      const child = cmd === 'dev' ? spawn('npm', ['run', cfg.engine === 'docusaurus' ? 'start' : 'dev'], { cwd: join(root, cfg.dir), stdio: 'inherit' }) : null
+      console.log(cmd === 'dev' ? `Watching ${join(cfg.dir, 'content')} and running the ${cfg.engine} dev server. Ctrl-C to stop.` : `Watching ${join(cfg.dir, 'content')}. Ctrl-C to stop.`)
+      return await new Promise<number>((done) => {
+        const end = (code: number) => { stop(); child?.kill(); done(code) }
+        process.once('SIGINT', () => end(0)); process.once('SIGTERM', () => end(0))
+        child?.once('exit', (code) => end(code ?? 0))
+      })
+    }
     if (cmd === 'import') {
       if (values.from !== 'docusaurus') throw new Error('Say what to import from: --from docusaurus')
       const r = importDocusaurus(root, cfg, { source: values.source, force: values.force })
@@ -108,4 +128,4 @@ function main(argv: string[]): number {
   }
 }
 
-process.exit(main(process.argv.slice(2)))
+process.exit(await main(process.argv.slice(2)))
