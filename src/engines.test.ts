@@ -39,6 +39,7 @@ test('docusaurus: config, theme and the starter page generated from the neutral 
   const { root } = scaffold(cfg)
   const c = file(root, 'docs/docusaurus.config.ts')
   expect(c).toContain('Managed by Notarius'); expect(c).toContain(`path: "i18n/en/docusaurus-plugin-content-docs/current"`)
+  expect(c).toContain('trailingSlash: true,')   // explicit, as Docusaurus recommends on GitHub Pages
   expect(c).toContain(`locales: ["en","it"]`); expect(c).toContain(`"it": {label: "Italiano", htmlLang: "it"}`)
   expect(c).toContain(`organizationName: "me"`); expect(c).toContain(`baseUrl: "/demo/"`); expect(c).toContain('localeDropdown'); expect(c).toContain('Independent project.')
   expect(c).toContain(`'@easyops-cn/docusaurus-search-local'`); expect(c).not.toContain('mermaid')
@@ -82,6 +83,7 @@ test('starlight: the same neutral pages become index.md, sidebar order/label, si
   expect(file(root, 'docs/src/content/docs/it/index.md')).toContain(':::note\nSola lettura.')
 
   const c = file(root, 'docs/astro.config.mjs')
+  expect(c).toContain(`trailingSlash: 'always'`)
   expect(c).toContain(`defaultLocale: "en"`); expect(c).toContain(`"it": { label: "Italiano", lang: "it" }`); expect(c).toContain('pagefind: true')
   expect(c).toContain(`{ slug: 'index' },`)
   expect(c).toContain(`{ label: "Start", translations: {"it":"Inizio"}, items: [{ autogenerate: { directory: "01-start" } }] }`)
@@ -244,6 +246,7 @@ test('aliases: old addresses redirect to the page, in each engine and each langu
   expect(c).toContain(`"it":[{"from":["/vecchia-home"],"to":"/"}]`)
   expect(c).toContain(`plugins: [['@docusaurus/plugin-client-redirects', {redirects: redirects[process.env.DOCUSAURUS_CURRENT_LOCALE ?? "en"] ?? []}]]`)
   expect(check(d.root, doc).map((i) => i.message)).toContain('docs/package.json is missing the dependency "@docusaurus/plugin-client-redirects" that this configuration needs')
+  expect(file(scaffold(make('docusaurus', { trailingSlash: false })).root, 'docs/docusaurus.config.ts')).toContain('trailingSlash: false,')
   expect(file(scaffold(make('docusaurus')).root, 'docs/docusaurus.config.ts')).not.toContain('plugin-client-redirects')   // no aliases, no plugin
 
   const star = make('starlight'), s = scaffold(star)

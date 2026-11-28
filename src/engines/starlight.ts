@@ -54,6 +54,7 @@ ${cfg.mermaid ? "import mermaid from 'astro-mermaid'\n" : ''}${cfg.llms ? "impor
 export default defineConfig({
   site: ${q(cfg.url)},
   base: ${q(cfg.baseUrl)},
+  trailingSlash: 'always', // the links Notarius writes end in a slash too
 ${redirectsOf(cfg, pages)}  integrations: [
 ${cfg.mermaid ? '    mermaid(),\n' : ''}    starlight({
       title: ${q(cfg.name)},${cfg.tagline ? `\n      description: ${q(cfg.tagline)},` : ''}

@@ -27,7 +27,10 @@ test('config: defaults are filled from the repo, and every problem is listed at 
   const f = (footer: unknown) => parseConfig({ engine: 'docusaurus', name: 'x', locales: ['en', 'it'], footer }).footer
   expect(f('Same')).toEqual({ en: 'Same', it: 'Same' }); expect(f({ en: 'One' })).toEqual({ en: 'One', it: 'One' }); expect(f({ en: 'One', it: 'Uno' })).toEqual({ en: 'One', it: 'Uno' }); expect(f(undefined)).toBeNull()
   expect(() => f({ it: 'Solo' })).toThrow('default language "en"'); expect(() => f({ en: 'x', fr: 'y' })).toThrow('"fr"'); expect(() => f(3)).toThrow('"footer" must be')
-  expect(parseConfig({ engine: 'docusaurus', name: 'x' })).toMatchObject({ branch: 'main', faster: true })
+  expect(parseConfig({ engine: 'docusaurus', name: 'x' })).toMatchObject({ branch: 'main', faster: true, trailingSlash: true })
+  expect(parseConfig({ engine: 'docusaurus', name: 'x', trailingSlash: false }).trailingSlash).toBe(false)
+  expect(() => parseConfig({ engine: 'starlight', name: 'x', trailingSlash: false })).toThrow('not supported by the starlight engine')
+  expect(parseConfig({ engine: 'starlight', name: 'x' }).trailingSlash).toBe(true)
 })
 
 test('sync: creates, updates only managed files, leaves a file without the marker alone, seeds once', () => {

@@ -83,7 +83,8 @@ ${redirects ? `// Old addresses of pages (the aliases in their front matter), fo
   favicon: 'img/${favicon}',
 
   url: ${q(cfg.url)},
-  baseUrl: ${q(cfg.baseUrl)},${cfg.repo ? `\n  organizationName: ${q(owner)},\n  projectName: ${q(repoName)},` : ''}
+  baseUrl: ${q(cfg.baseUrl)},
+  trailingSlash: ${cfg.trailingSlash}, // explicit, as Docusaurus recommends on GitHub Pages: ${cfg.trailingSlash ? 'addresses end in a slash, which is how it serves them' : 'addresses have no slash'}${cfg.repo ? `\n  organizationName: ${q(owner)},\n  projectName: ${q(repoName)},` : ''}
 
   // Every language is written side by side in i18n/<locale>/docusaurus-plugin-content-docs/current/: there is no
   // docs/docs folder and no language is a "source" that gets translated. The default locale is read from the path below.

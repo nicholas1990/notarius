@@ -28,11 +28,13 @@ export type Config = {
   llms: boolean
   /** Draw the picture shown when a page is shared (Open Graph, Twitter card), from the name, tagline and accent colour. */
   social: boolean
+  /** Addresses end in a slash (/start/intro/). GitHub Pages serves them that way, so canonical addresses and the sitemap match. */
+  trailingSlash: boolean
 }
 
 export const CONFIG_FILE = 'notarius.json'
 
-const KEYS = ['engine', 'name', 'tagline', 'url', 'baseUrl', 'repo', 'accent', 'locales', 'defaultLocale', 'mermaid', 'search', 'dir', 'footer', 'branch', 'faster', 'llms', 'social', '$schema']
+const KEYS = ['engine', 'name', 'tagline', 'url', 'baseUrl', 'repo', 'accent', 'locales', 'defaultLocale', 'mermaid', 'search', 'dir', 'footer', 'branch', 'faster', 'llms', 'social', 'trailingSlash', '$schema']
 const LABELS: Record<string, string> = { en: 'English', it: 'Italiano', fr: 'Français', de: 'Deutsch', es: 'Español', pt: 'Português', nl: 'Nederlands' }
 
 export const labelFor = (locale: string) => LABELS[locale] ?? locale
@@ -98,8 +100,9 @@ export function parseConfig(raw: unknown): Config {
   const baseUrl = str('baseUrl', repo ? `/${repoName}/` : '/')!
   if (!baseUrl.startsWith('/') || !baseUrl.endsWith('/')) problems.push('"baseUrl" must start and end with /')
 
+  if (engine === 'starlight' && o.trailingSlash === false) problems.push('"trailingSlash": false is not supported by the starlight engine (its addresses always end in a slash)')
   if (problems.length) throw new Error(`Invalid ${CONFIG_FILE}:\n- ${problems.join('\n- ')}`)
-  return { engine: engine!, name: name!, tagline: str('tagline', '')!, url, baseUrl, repo, accent: accent.toLowerCase(), locales, defaultLocale, mermaid: bool('mermaid', false), search: bool('search', true), dir, footer, branch: str('branch', 'main')!, faster: bool('faster', true), llms: bool('llms', false), social: bool('social', false) }
+  return { engine: engine!, name: name!, tagline: str('tagline', '')!, url, baseUrl, repo, accent: accent.toLowerCase(), locales, defaultLocale, mermaid: bool('mermaid', false), search: bool('search', true), dir, footer, branch: str('branch', 'main')!, faster: bool('faster', true), llms: bool('llms', false), social: bool('social', false), trailingSlash: bool('trailingSlash', true) }
 }
 
 export function loadConfig(root: string): Config {
