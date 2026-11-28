@@ -1,5 +1,5 @@
 // A small front matter reader and writer: flat `key: value` lines only, which is all Notarius pages use.
-export type Value = string | number | boolean
+export type Value = string | number | boolean | string[]
 export type FrontMatter = {
   data: Record<string, Value>
   body: string
@@ -16,6 +16,16 @@ function scalar(v: string): Value {
   return v
 }
 
+/** `[a, b]` or `["a", "b"]`: a flat list of strings on one line. Anything more complex is not read. */
+function inlineList(v: string): string[] | null {
+  if (!(v.startsWith('[') && v.endsWith(']'))) return null
+  const inner = v.slice(1, -1).trim()
+  if (!inner) return []
+  try { const j = JSON.parse(v); if (Array.isArray(j) && j.every((x) => typeof x === 'string')) return j } catch { /* not JSON: try bare words */ }
+  const parts = inner.split(',').map((x) => x.trim()).map((x) => (/^(['"]).*\1$/.test(x) ? x.slice(1, -1) : x))
+  return parts.every((x) => x && !/[[\]{}]/.test(x)) ? parts : null
+}
+
 export function parseFrontMatter(text: string): FrontMatter {
   const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text)
   if (!m) return { data: {}, body: text, skipped: [] }
@@ -26,11 +36,12 @@ export function parseFrontMatter(text: string): FrontMatter {
     const kv = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/.exec(line)
     if (!kv) { skipped.push(line.trim()); continue }
     const v = (kv[2] ?? '').trim()
-    if (v === '' || v.startsWith('[') || v.startsWith('{') || v === '|' || v === '>') { skipped.push(kv[1]); continue }
+    if (v.startsWith('[')) { const list = inlineList(v); if (list) data[kv[1]] = list; else skipped.push(kv[1]); continue }
+    if (v === '' || v.startsWith('{') || v === '|' || v === '>') { skipped.push(kv[1]); continue }
     data[kv[1]] = scalar(v)
   }
   return { data, body: text.slice(m[0].length), skipped }
 }
 
 /** A value as it is written in a YAML front matter line. Strings are double-quoted, which is valid YAML. */
-export const yamlValue = (v: Value) => (typeof v === 'string' ? JSON.stringify(v) : String(v))
+export const yamlValue = (v: Value) => (typeof v === 'string' || Array.isArray(v) ? JSON.stringify(v) : String(v))

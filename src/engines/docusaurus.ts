@@ -14,6 +14,28 @@ const V = '3.10.2'
 // there is no docs/docs folder and no language is the "source" that gets translated.
 const generatedRoot = (cfg: Config, locale: string) => join(cfg.dir, 'i18n', locale, 'docusaurus-plugin-content-docs', 'current')
 
+/**
+ * The address Docusaurus gives a page: the folder and file names without their number prefix (01-start/02-intro.md
+ * is /start/intro), a file called index, or like its folder, standing for the folder, and "/" for the home page.
+ */
+export function docusaurusRoute(rel: string, home: boolean): string {
+  if (home) return '/'
+  const segs = rel.replace(/\.md$/, '').split('/').map((x) => /^\d+\s*[-_.]+\s*(.+)$/.exec(x)?.[1] ?? x)
+  if (segs.at(-1) === 'index') segs.pop()
+  else if (segs.length > 1 && segs.at(-1) === segs.at(-2)) segs.pop()
+  return `/${segs.join('/')}`
+}
+
+/** Redirects from the aliases of the pages, per language: each language is built on its own and needs only its own. */
+function redirectsOf(pages: Page[]): Record<string, { from: string[]; to: string }[]> {
+  const out: Record<string, { from: string[]; to: string }[]> = {}
+  for (const p of pages) {
+    if (!p.aliases.length) continue
+    out[p.locale] = [...(out[p.locale] ?? []), { from: p.aliases, to: docusaurusRoute(p.rel, p.home) }]
+  }
+  return out
+}
+
 /** The favicon the site already has (static/img/favicon.*), else the SVG that `init` plants. */
 function faviconFile(cfg: Config, root: string): string {
   return ['favicon.ico', 'favicon.png', 'favicon.svg'].find((f) => existsSync(join(root, cfg.dir, 'static', 'img', f))) ?? 'favicon.svg'
@@ -45,11 +67,13 @@ function configTs(cfg: Config, favicon: string, pages: Page[]): string {
   ]
   const editUrl = cfg.repo ? `\n          // "Edit this page" opens the page in content/, which is what to change, not the generated copy.\n          editUrl: ({locale, docPath}) => ${q(`https://github.com/${cfg.repo}/edit/${cfg.branch}/${cfg.dir}/content/`)} + locale + '/' + docPath,` : ''
   const footer = cfg.footer?.[cfg.defaultLocale]
+  const aliased = redirectsOf(pages)
+  const redirects = Object.keys(aliased).length ? aliased : null
   return `import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
-const config: Config = {
+${redirects ? `// Old addresses of pages (the aliases in their front matter), for each language.\nconst redirects: Record<string, {from: string[]; to: string}[]> = ${JSON.stringify(redirects)};\n\n` : ''}const config: Config = {
   title: ${q(cfg.name)},
   tagline: ${q(cfg.tagline)},
   favicon: 'img/${favicon}',
@@ -77,7 +101,7 @@ const config: Config = {
   future: {
     v4: true, // opt in to the behaviour Docusaurus 4 will have (CSS cascade layers, cleaner head tags)${cfg.faster ? '\n    faster: true, // rspack, swc and lightning CSS: much faster builds' : ''}
   },
-  headTags: [{tagName: 'meta', attributes: {name: 'theme-color', content: ${q(cfg.accent)}}}],
+  headTags: [{tagName: 'meta', attributes: {name: 'theme-color', content: ${q(cfg.accent)}}}],${redirects ? `\n  plugins: [['@docusaurus/plugin-client-redirects', {redirects: redirects[process.env.DOCUSAURUS_CURRENT_LOCALE ?? ${q(cfg.defaultLocale)}] ?? []}]],` : ''}
 ${themes.length ? `\n  themes: [${themes.join(', ')}],\n` : ''}
   presets: [
     [
@@ -233,7 +257,7 @@ export const docusaurus: Engine = {
     }
   },
 
-  requiredDeps(cfg) {
-    return ['@docusaurus/core', '@docusaurus/preset-classic', ...(cfg.faster ? ['@docusaurus/faster'] : []), ...(cfg.mermaid ? ['@docusaurus/theme-mermaid'] : []), ...(cfg.search ? ['@easyops-cn/docusaurus-search-local'] : [])]
+  requiredDeps(cfg, pages) {
+    return ['@docusaurus/core', '@docusaurus/preset-classic', ...(pages.some((p) => p.aliases.length) ? ['@docusaurus/plugin-client-redirects'] : []), ...(cfg.faster ? ['@docusaurus/faster'] : []), ...(cfg.mermaid ? ['@docusaurus/theme-mermaid'] : []), ...(cfg.search ? ['@easyops-cn/docusaurus-search-local'] : [])]
   },
 }

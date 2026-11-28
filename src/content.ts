@@ -14,6 +14,7 @@ import { parseFrontMatter } from './frontmatter'
  *   order        position among the pages of its folder
  *   description  a short summary
  *   home         true on the one page that is the home of the language
+ *   aliases      old addresses of the page, as paths inside the language ("/old-name"), that redirect to it
  * Links to other pages are relative links to their .md files. Sections are folders (01-start, 02-use), each with an
  * optional _category_.json holding its label. Each engine turns this into its own files.
  */
@@ -26,12 +27,13 @@ export type Page = {
   order: number | null
   description: string | null
   home: boolean
+  aliases: string[]
   body: string
   /** What is wrong with the page itself (unknown key, missing title...). */
   problems: string[]
 }
 
-export const NEUTRAL_KEYS = ['title', 'label', 'order', 'description', 'home']
+export const NEUTRAL_KEYS = ['title', 'label', 'order', 'description', 'home', 'aliases']
 
 /** Where the engine-neutral pages of one language live, relative to the project root. */
 export const neutralRoot = (cfg: Config, locale: string) => join(cfg.dir, 'content', locale)
@@ -70,11 +72,20 @@ function readPage(root: string, cfg: Config, locale: string, rel: string): Page 
   if (data.order !== undefined) { if (typeof data.order === 'number' && Number.isInteger(data.order)) order = data.order; else problems.push('"order" must be a whole number') }
   let home = false
   if (data.home !== undefined) { if (typeof data.home === 'boolean') home = data.home; else problems.push('"home" must be true or false') }
+  const aliases: string[] = []
+  if (data.aliases !== undefined) {
+    const list = data.aliases
+    if (!Array.isArray(list)) problems.push('"aliases" must be a list, like ["/old-name"]')
+    else for (const a of list) {
+      if (!/^\/?[\w.-]+(\/[\w.-]+)*\/?$/.test(a) || /\.(md|mdx|html)$/.test(a)) problems.push(`alias "${a}" must be a path inside the language, like "/old-name" or "/old/section/page"`)
+      else aliases.push(`/${a.replace(/^\/|\/$/g, '')}`)
+    }
+  }
   for (const k of Object.keys(data)) if (!NEUTRAL_KEYS.includes(k)) problems.push(`unknown front matter key "${k}" (known: ${NEUTRAL_KEYS.join(', ')})`)
   for (const k of skipped) problems.push(`"${k}" is not a flat value: lists and nested blocks are not part of the content model`)
   if (/^\s*#\s+\S/m.test(body.split(/^```/m)[0])) problems.push('the body has a "# heading": the title comes from the front matter, so a body heading would appear twice')
   if (rel.endsWith('.mdx')) problems.push('.mdx pages are not supported: use .md')
-  return { locale, rel, title, label, order, description, home, body, problems }
+  return { locale, rel, title, label, order, description, home, aliases, body, problems }
 }
 
 /** Every page of every language, read from the engine-neutral content folders. */

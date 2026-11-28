@@ -1,4 +1,5 @@
 import type { Config, EngineId } from '../config'
+import type { Page } from '../content'
 import type { Managed, Seed } from '../managed'
 
 /** What an engine must provide. Everything above this line (config, content model, sync, check) is engine-neutral. */
@@ -14,7 +15,7 @@ export interface Engine {
   /** The package.json written by `init` (never touched by sync). */
   packageJson(cfg: Config): Record<string, unknown>
   /** npm packages that must be in the site's package.json for this configuration to build. */
-  requiredDeps(cfg: Config): string[]
+  requiredDeps(cfg: Config, pages: Page[]): string[]
   /** Folder where the engine reads the pages of one language, relative to the project root: generated, do not edit. */
   generatedRoot(cfg: Config, locale: string): string
 }

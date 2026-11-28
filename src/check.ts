@@ -26,6 +26,12 @@ export function check(root: string, cfg: Config): Issue[] {
       return null
     })
   }
+  const seen = new Map<string, string>()
+  for (const p of pages) for (const a of p.aliases) {
+    const key = `${p.locale}${a}`, other = seen.get(key)
+    if (other) issues.push({ level: 'error', message: `${where(p)}: the alias ${a} is already used by ${other}` })
+    else seen.set(key, p.rel)
+  }
   const assets = listAssets(root, cfg)
   for (const p of pages) {
     forEachImage(p.body, (alt, path) => {
@@ -67,7 +73,7 @@ export function check(root: string, cfg: Config): Issue[] {
     let pkg: any = {}
     try { pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) } catch { issues.push({ level: 'error', message: `${join(cfg.dir, 'package.json')} is not valid JSON` }) }
     const have = { ...pkg.dependencies, ...pkg.devDependencies }
-    for (const dep of engine.requiredDeps(cfg)) if (!have[dep]) issues.push({ level: 'error', message: `${join(cfg.dir, 'package.json')} is missing the dependency "${dep}" that this configuration needs` })
+    for (const dep of engine.requiredDeps(cfg, pages)) if (!have[dep]) issues.push({ level: 'error', message: `${join(cfg.dir, 'package.json')} is missing the dependency "${dep}" that this configuration needs` })
   }
   return issues
 }

@@ -44,6 +44,7 @@ label: "Introduction"      # the name in the sidebar, when it differs from the t
 order: 1                   # position among the pages of its folder
 description: "What it is"  # a short summary
 home: true                 # the one page that is the home of the language
+aliases: ["/old-name"]      # old addresses of the page: they redirect to it
 ---
 
 See [the setup](./setup.md#install) and [the guide](../02-use/guide.md).
@@ -53,7 +54,8 @@ See [the setup](./setup.md#install) and [the guide](../02-use/guide.md).
 - Images and other files sit **next to the pages**, in the same folders (`![Alt text](./shot.png)`). They are copied byte for byte to each engine, and removed from the site when they leave the content. `check` fails on a broken image and warns about a missing alt text.
 - Sections are folders with a number prefix; the sidebar is built from them.
 - Admonitions use `:::note`, `:::tip`, `:::caution`, `:::danger`, and also `:::info` and `:::warning`.
-- Only `.md` pages. Unknown front matter keys, lists and nested values are errors, so nothing is quietly ignored.
+- Only `.md` pages. Unknown front matter keys and nested values are errors, so nothing is quietly ignored. `aliases` is the one list, on one line.
+- Rename or move a page? Put its old address in `aliases` and the old link keeps working, in both engines. `check` fails on an alias used twice.
 
 `notarius sync` turns this into each engine's own pages:
 
@@ -65,6 +67,7 @@ See [the setup](./setup.md#install) and [the guide](../02-use/guide.md).
 | `home: true` | `slug: /` | the page becomes `index.md` of the language, and is first in the sidebar |
 | `.md` links | kept as they are | rewritten to addresses on the built site |
 | `:::info` / `:::warning` | kept | `:::note` / `:::caution` |
+| `aliases` | `@docusaurus/plugin-client-redirects`, set up for you (one list per language) | Astro `redirects`, with the site's base in the destination |
 | `_category_.json` | copied (`order` becomes `position`) | read to build the sidebar and its translated labels |
 
 The generated pages carry a `Managed by Notarius` line. Edit the content, not them: `sync` rewrites them, and removes a generated page whose source is gone.

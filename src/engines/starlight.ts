@@ -15,9 +15,15 @@ const generatedRoot = (cfg: Config, locale: string) => join(cfg.dir, 'src', 'con
 const outPath = (p: Page) => (p.home ? 'index.md' : p.rel)
 
 /** The address a page has on the built site (with the site's base, and no number-prefix stripping: Starlight keeps them). */
-function urlOf(cfg: Config, p: Page): string {
+function urlOf(cfg: Config, p: Page, base = cfg.baseUrl): string {
   const path = p.home ? '' : outPath(p).replace(/\.md$/, '').replace(/(^|\/)index$/, '')
-  return `${cfg.baseUrl}${p.locale}/${path ? `${path}/` : ''}`
+  return `${base}${p.locale}/${path ? `${path}/` : ''}`
+}
+
+/** Astro's redirects, from the aliases of the pages: the old address (served under the site's base) and the full address of the page, base included. */
+function redirectsOf(cfg: Config, pages: Page[]): string {
+  const entries = pages.flatMap((p) => p.aliases.map((a) => `    ${q(`/${p.locale}${a}`)}: ${q(urlOf(cfg, p))},`))
+  return entries.length ? `  redirects: {\n${entries.join('\n')}\n  },\n` : ''
 }
 
 /** The sidebar, built from the folders of the default language. Labels come from each folder's _category_.json. */
@@ -48,7 +54,7 @@ ${cfg.mermaid ? "import mermaid from 'astro-mermaid'\n" : ''}
 export default defineConfig({
   site: ${q(cfg.url)},
   base: ${q(cfg.baseUrl)},
-  integrations: [
+${redirectsOf(cfg, pages)}  integrations: [
 ${cfg.mermaid ? '    mermaid(),\n' : ''}    starlight({
       title: ${q(cfg.name)},${cfg.tagline ? `\n      description: ${q(cfg.tagline)},` : ''}
       favicon: '/favicon.svg',${cfg.repo ? `\n      social: [{ icon: 'github', label: 'GitHub', href: ${q(`https://github.com/${cfg.repo}`)} }],` : ''}
@@ -205,7 +211,7 @@ export const starlight: Engine = {
     }
   },
 
-  requiredDeps(cfg) {
+  requiredDeps(cfg, _pages) {
     return ['astro', '@astrojs/starlight', ...(cfg.mermaid ? ['astro-mermaid', 'mermaid'] : [])]
   },
 }

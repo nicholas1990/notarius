@@ -117,7 +117,7 @@ test('docusaurus: strict build, Docusaurus Faster, edit links to the content, th
 
   const off = file(scaffold(make('docusaurus', { faster: false, repo: undefined })).root, 'docs/docusaurus.config.ts')
   expect(off).not.toContain('faster:'); expect(off).not.toContain('editUrl'); expect(off).toContain('v4: true')
-  expect(engineFor('docusaurus').requiredDeps(make('docusaurus', { faster: false }))).not.toContain('@docusaurus/faster')
+  expect(engineFor('docusaurus').requiredDeps(make('docusaurus', { faster: false }), [])).not.toContain('@docusaurus/faster')
 })
 
 test('docusaurus: the code languages come from the fenced blocks in the pages, and a footer that differs by language is a theme translation', () => {
@@ -144,9 +144,9 @@ test('check: clean after init; the content model is enforced; generated files an
 
   put(root, 'docs/content/en/01-start/bad.md', '---\ntitle: "Bad"\ncolour: red\nsidebar_position: 3\ntags: [a, b]\n---\n\n# A heading\n\n[gone](./nowhere.md)\n')
   const m = msgs()
-  expect(m).toContain('error: docs/content/en/01-start/bad.md: unknown front matter key "colour" (known: title, label, order, description, home)')
-  expect(m).toContain('error: docs/content/en/01-start/bad.md: unknown front matter key "sidebar_position" (known: title, label, order, description, home)')
-  expect(m.some((x) => x.includes('"tags" is not a flat value'))).toBe(true)
+  expect(m).toContain('error: docs/content/en/01-start/bad.md: unknown front matter key "colour" (known: title, label, order, description, home, aliases)')
+  expect(m).toContain('error: docs/content/en/01-start/bad.md: unknown front matter key "sidebar_position" (known: title, label, order, description, home, aliases)')
+  expect(m).toContain('error: docs/content/en/01-start/bad.md: unknown front matter key "tags" (known: title, label, order, description, home, aliases)')
   expect(m.some((x) => x.includes('the body has a "# heading"'))).toBe(true)
   expect(m).toContain('error: docs/content/en/01-start/bad.md: broken link to ./nowhere.md')
   expect(m).toContain('error: "it" is missing the page 01-start/bad.md')
@@ -187,7 +187,7 @@ test('both engines write the same kind of site from the same config', () => {
     const cfg = make(id), engine = engineFor(cfg.engine)
     expect(engine.managed(cfg, tmp()).length).toBeGreaterThanOrEqual(2)
     expect(engine.generatedRoot(cfg, 'it')).toContain('it')
-    expect(engine.requiredDeps(cfg).every((d) => d in (engine.packageJson(cfg).dependencies as object))).toBe(true)
+    expect(engine.requiredDeps(cfg, []).every((d) => d in (engine.packageJson(cfg).dependencies as object))).toBe(true)
   }
 })
 
@@ -224,4 +224,34 @@ test('assets: files next to the pages are copied to both engines, and removed wh
     const last = check(root, cfg)
     expect(last.some((i) => i.message.includes('broken image ./gone.png'))).toBe(true); expect(last.some((i) => i.level === 'warn' && i.message.includes('has no alt text'))).toBe(true)
   }
+})
+
+test('aliases: old addresses redirect to the page, in each engine and each language', () => {
+  const pages = (cfg: Config, root: string) => {
+    put(root, 'docs/content/en/01-start/intro.md', '---\ntitle: "Hi"\nhome: true\naliases: ["/old-home", /older]\n---\n\nx\n')
+    put(root, 'docs/content/en/02-use/03-guide.md', '---\ntitle: "Guide"\naliases: ["/guide-old/", "/use/how"]\n---\n\nx\n')
+    put(root, 'docs/content/en/02-use/_category_.json', '{"label":"Use"}')
+    put(root, 'docs/content/it/01-start/intro.md', '---\ntitle: "Ciao"\nhome: true\naliases: ["/vecchia-home"]\n---\n\nx\n')
+    put(root, 'docs/content/it/02-use/03-guide.md', '---\ntitle: "Guida"\n---\n\nx\n')
+    put(root, 'docs/content/it/02-use/_category_.json', '{"label":"Uso"}')
+    syncSite(root, cfg)
+  }
+  const doc = make('docusaurus'), d = scaffold(doc)
+  pages(doc, d.root)
+  const c = file(d.root, 'docs/docusaurus.config.ts')
+  expect(c).toContain(`"en":[{"from":["/old-home","/older"],"to":"/"},{"from":["/guide-old","/use/how"],"to":"/use/guide"}]`)   // 03-guide.md is /use/guide, the home page is /
+  expect(c).toContain(`"it":[{"from":["/vecchia-home"],"to":"/"}]`)
+  expect(c).toContain(`plugins: [['@docusaurus/plugin-client-redirects', {redirects: redirects[process.env.DOCUSAURUS_CURRENT_LOCALE ?? "en"] ?? []}]]`)
+  expect(check(d.root, doc).map((i) => i.message)).toContain('docs/package.json is missing the dependency "@docusaurus/plugin-client-redirects" that this configuration needs')
+  expect(file(scaffold(make('docusaurus')).root, 'docs/docusaurus.config.ts')).not.toContain('plugin-client-redirects')   // no aliases, no plugin
+
+  const star = make('starlight'), s = scaffold(star)
+  pages(star, s.root)
+  const a = file(s.root, 'docs/astro.config.mjs')
+  expect(a).toContain(`"/en/old-home": "/demo/en/"`); expect(a).toContain(`"/en/guide-old": "/demo/en/02-use/03-guide/"`); expect(a).toContain(`"/it/vecchia-home": "/demo/it/"`)   // the destination carries the site's base
+
+  put(s.root, 'docs/content/en/02-use/other.md', '---\ntitle: "Other"\naliases: ["/old-home", "bad alias", "/x.md"]\n---\n\nx\n'); put(s.root, 'docs/content/it/02-use/other.md', '---\ntitle: "Altra"\n---\n\nx\n')
+  const msgs = check(s.root, star).map((i) => i.message)
+  expect(msgs).toContain('docs/content/en/02-use/other.md: the alias /old-home is already used by 01-start/intro.md')
+  expect(msgs.filter((m) => m.includes('must be a path inside the language')).length).toBe(2)
 })
