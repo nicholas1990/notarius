@@ -2,9 +2,9 @@
 
 One documentation setup for many sites, with the engine of your choice.
 
-**Notarius** keeps the documentation sites of your projects consistent: the same structure, the same languages, the same checks, whichever static documentation engine renders them. You describe a site once in a small `notarius.json` (name, accent colour, languages, features) and Notarius writes and updates the engine-specific files.
+**Notarius** keeps the documentation sites of your projects consistent: the same structure, the same languages, the same checks, whichever static documentation engine renders them. You write your pages **once, in a format that belongs to no engine**, and describe the site in a small `notarius.json` (name, accent colour, languages, features). Notarius turns both into what the engine reads.
 
-It supports two engines today: [Docusaurus](https://docusaurus.io) and [Starlight](https://starlight.astro.build) (Astro).
+It supports two engines today: [Docusaurus](https://docusaurus.io) and [Starlight](https://starlight.astro.build) (Astro). Changing engine means changing one word in `notarius.json`, not rewriting the pages.
 
 > Status: early (0.1). Both engines are built and tested end to end; nothing is published to npm yet.
 
@@ -17,18 +17,78 @@ bun /path/to/notarius/src/cli.ts init --engine starlight --name my-project --acc
 cd docs && npm install && npm run dev
 ```
 
-`init` writes `notarius.json`, the engine's config and theme, a `package.json` and a starter page in every language.
+`init` writes `notarius.json`, the engine's config and theme, a `package.json`, and a starter page in every language. Starlight needs Node 22.23.4 or newer.
+
+Already have a Docusaurus site? Create the project with `init`, then bring its pages in (see [Importing](#importing-an-existing-site)).
+
+## The content model
+
+Your pages live in `docs/content/<language>/`, and nothing in there is specific to an engine:
+
+```
+docs/content/en/
+  01-start/
+    _category_.json      { "label": "Start", "order": 1 }
+    intro.md
+    setup.md
+  02-use/
+    guide.md
+```
+
+A page is Markdown with a flat front matter:
+
+```md
+---
+title: "reddit-mcp"        # the page heading. The body has no "# title" of its own
+label: "Introduction"      # the name in the sidebar, when it differs from the title
+order: 1                   # position among the pages of its folder
+description: "What it is"  # a short summary
+home: true                 # the one page that is the home of the language
+---
+
+See [the setup](./setup.md#install) and [the guide](../02-use/guide.md).
+```
+
+- Links to other pages are **relative links to their `.md` files**, as they would be on GitHub. `check` fails on a broken one.
+- Sections are folders with a number prefix; the sidebar is built from them.
+- Admonitions use `:::note`, `:::tip`, `:::caution`, `:::danger`, and also `:::info` and `:::warning`.
+- Only `.md` pages. Unknown front matter keys, lists and nested values are errors, so nothing is quietly ignored.
+
+`notarius sync` turns this into each engine's own pages:
+
+| In the content | Docusaurus | Starlight |
+| --- | --- | --- |
+| `title` | the `# heading` in the body | the `title` front matter, which Starlight prints as the heading |
+| `label` | the `title` front matter (its sidebar name) | `sidebar.label` |
+| `order` | `sidebar_position` | `sidebar.order` |
+| `home: true` | `slug: /` | the page becomes `index.md` of the language, and is first in the sidebar |
+| `.md` links | kept as they are | rewritten to addresses on the built site |
+| `:::info` / `:::warning` | kept | `:::note` / `:::caution` |
+| `_category_.json` | copied (`order` becomes `position`) | read to build the sidebar and its translated labels |
+
+The generated pages carry a `Managed by Notarius` line. Edit the content, not them: `sync` rewrites them, and removes a generated page whose source is gone.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `init` | Creates `notarius.json` and a starter site. Options: `--engine`, `--name`, `--accent`, `--locales en,it`, `--repo owner/name`, `--tagline`, `--url`, `--dir`, `--mermaid`, `--no-search`. |
-| `sync` | Rewrites the files Notarius manages and plants the starter files that are missing. `--dry-run` shows what would change; `--force` takes over a file that is not managed. |
-| `check` | Reports out-of-date or missing managed files, missing npm dependencies, and pages that exist in one language but not in another. `--strict` also fails on warnings. |
+| `sync` | Generates the engine's pages and config from the content, and plants the starter files that are missing. `--dry-run` shows what would change; `--force` takes over a file that is not managed. |
+| `check` | Reports content problems, broken links, pages missing in a language, out-of-date or missing generated files, and missing npm dependencies. `--strict` also fails on warnings. |
+| `import` | Brings an existing Docusaurus site's pages into the content model. `--from docusaurus`, `--source <folder>`, `--force`. |
 | `eject` | Stops managing the files: removes the marker, so the site is a plain Docusaurus or Starlight site that Notarius leaves alone. |
 
 All commands take `--root <folder>` (default: the current folder).
+
+## Importing an existing site
+
+```sh
+notarius init --engine docusaurus --name my-project --locales en,it   # then:
+notarius import --from docusaurus --source "docs/i18n/{locale}/docusaurus-plugin-content-docs/current" --force
+notarius check && notarius sync
+```
+
+In Docusaurus the front matter title is the sidebar name and the heading is written in the body; in the content model the title is the heading and the label is the sidebar name. `import` makes that change (`# heading` becomes `title`, the old `title` becomes `label`, `sidebar_position` becomes `order`, `slug: /` becomes `home: true`) and **lists everything it could not carry**: other front matter keys, MDX imports, images. Nothing is dropped silently.
 
 ## notarius.json
 
@@ -40,7 +100,8 @@ All commands take `--root <folder>` (default: the current folder).
   "repo": "me/my-project",
   "accent": "#7c3aed",
   "locales": ["en", "it"],
-  "mermaid": true
+  "mermaid": true,
+  "footer": "my-project is an independent project."
 }
 ```
 
@@ -62,27 +123,20 @@ Unknown keys are an error, so a typo does not silently do nothing.
 
 ## What is managed, what is yours
 
-Notarius owns only a few files, and each starts with a `Managed by Notarius` line:
-
 | | Docusaurus | Starlight |
 | --- | --- | --- |
-| Managed (rewritten by `sync`) | `docusaurus.config.ts`, `sidebars.ts`, `src/css/notarius.css` | `astro.config.mjs`, `src/styles/notarius.css`, and `src/components/NotariusFooter.astro` when `footer` is set |
-| Yours (written once, never touched) | `src/css/custom.css`, `package.json`, `tsconfig.json`, favicon, all pages | `src/styles/custom.css`, `package.json`, `src/content.config.ts`, favicon, all pages |
+| Managed (rewritten by `sync`) | `docusaurus.config.ts`, `sidebars.ts`, `src/css/notarius.css`, every generated page and `_category_.json` | `astro.config.mjs`, `src/styles/notarius.css`, `src/components/NotariusFooter.astro` when `footer` is set, every generated page |
+| Yours (written once, never touched) | `docs/content/`, `src/css/custom.css`, `package.json`, `tsconfig.json`, favicon | `docs/content/`, `src/styles/custom.css`, `package.json`, `src/content.config.ts`, favicon |
 
-Put your own CSS in `custom.css`, and add pages freely. If you replace a managed file with your own, `sync` sees there is no marker and leaves it alone.
+Put your own CSS in `custom.css`. If you replace a managed file with your own, `sync` sees there is no marker and leaves it alone.
 
 ## Languages
 
-Every language is written side by side, and no language is a "source" that gets translated:
+Every language is written side by side in `docs/content/<language>/`, and no language is a "source" that gets translated. `check` tells you when a page exists in one language and not in another.
 
-- Docusaurus: `docs/i18n/<locale>/docusaurus-plugin-content-docs/current/`
-- Starlight: `docs/src/content/docs/<locale>/`
+## What the model does not cover
 
-Sections are folders with a numeric prefix (`01-start`, `02-use`) and a `_category_.json` with a `label`. The sidebar is built from the folders, so there is no list to keep in step. `check` tells you when a page exists in one language and not in another.
-
-## What is not shared between engines
-
-The content is plain Markdown, but each engine has its own extras: MDX components, front matter such as `sidebar_position` (Docusaurus) against `sidebar.order` (Starlight), and so on. Notarius keeps the shared part small on purpose. Moving a site from one engine to the other means moving its pages by hand; the config and theme are what Notarius regenerates.
+The content model is deliberately small: plain Markdown, a few front matter keys, folders and relative links. Each engine has extras that stay outside it (MDX components, tabs, custom layouts). If a site needs them, `eject` it and carry on as a plain Docusaurus or Starlight site.
 
 ## Development
 
