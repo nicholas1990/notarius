@@ -109,14 +109,15 @@ test('starlight: the footer text is not lost: it goes in a managed component wra
 test('docusaurus: strict build, Docusaurus Faster, edit links to the content, theme options and head tag', () => {
   const cfg = make('docusaurus', { branch: 'develop' }), { root } = scaffold(cfg)
   const c = file(root, 'docs/docusaurus.config.ts')
-  for (const want of [`onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, `onDuplicateRoutes: 'throw'`, 'v4: true', 'faster: true', `name: 'theme-color', content: "#d9480f"`,
+  for (const want of [`onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, `onDuplicateRoutes: 'throw'`, 'v4: true', `name: 'theme-color', content: "#d9480f"`,
     `colorMode: {respectPrefersColorScheme: true}`, `sidebar: {hideable: true, autoCollapseCategories: true}`, 'maxHeadingLevel: 4', 'explicitSearchResultPath: true']) expect(c).toContain(want)
+  expect(c).not.toContain('faster:')   // v4 already turns Faster on
   expect(c).toContain(`editUrl: ({locale, docPath}) => "https://github.com/me/demo/edit/develop/docs/content/" + locale + '/' + docPath`)
   const pkg = engineFor('docusaurus').packageJson(cfg) as any
   expect(pkg.dependencies['@docusaurus/faster']).toBe('3.10.2')
 
   const off = file(scaffold(make('docusaurus', { faster: false, repo: undefined })).root, 'docs/docusaurus.config.ts')
-  expect(off).not.toContain('faster:'); expect(off).not.toContain('editUrl'); expect(off).toContain('v4: true')
+  expect(off).toContain('faster: false'); expect(off).not.toContain('editUrl'); expect(off).toContain('v4: true')
   expect(engineFor('docusaurus').requiredDeps(make('docusaurus', { faster: false }), [])).not.toContain('@docusaurus/faster')
 })
 

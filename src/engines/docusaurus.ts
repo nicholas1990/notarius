@@ -103,7 +103,7 @@ ${redirects ? `// Old addresses of pages (the aliases in their front matter), fo
     ${cfg.mermaid ? 'mermaid: true,\n    ' : ''}hooks: {onBrokenMarkdownLinks: 'throw'},
   },
   future: {
-    v4: true, // opt in to the behaviour Docusaurus 4 will have (CSS cascade layers, cleaner head tags)${cfg.faster ? '\n    faster: true, // rspack, swc and lightning CSS: much faster builds' : ''}
+    v4: true, // opt in to the behaviour Docusaurus 4 will have: CSS cascade layers, cleaner head tags, and Docusaurus Faster (rspack, swc, lightning CSS)${cfg.faster ? '' : '\n    faster: false, // Faster is off: webpack builds, slower but with the widest plugin support'}
   },
   headTags: [{tagName: 'meta', attributes: {name: 'theme-color', content: ${q(cfg.accent)}}}],${plugins.length ? `\n  plugins: [${plugins.join(', ')}],` : ''}
 ${themes.length ? `\n  themes: [${themes.join(', ')}],\n` : ''}
