@@ -160,7 +160,7 @@ export const starlight: Engine = {
     ]
   },
 
-  seeds(cfg): Seed[] {
+  seeds(cfg, _root): Seed[] {
     const d = (p: string) => join(cfg.dir, p)
     return [
       { path: d('src/styles/custom.css'), content: `/* Your own rules for ${cfg.name}. Notarius never rewrites this file. */\n` },

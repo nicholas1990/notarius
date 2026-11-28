@@ -29,7 +29,7 @@ export function staleFiles(root: string, cfg: Config, managed: Managed[]): strin
  */
 export function syncSite(root: string, cfg: Config, opts: SyncOptions = {}): Result[] {
   const engine = engineFor(cfg.engine)
-  const seeded = sync(root, [], [...engine.seeds(cfg), ...starterPages(cfg, root)], opts)
+  const seeded = sync(root, [], [...engine.seeds(cfg, root), ...starterPages(cfg, root)], opts)
   const managed = engine.managed(cfg, root)
   const written = sync(root, managed, [], opts)
   const removed = staleFiles(root, cfg, managed).map((path): Result => {

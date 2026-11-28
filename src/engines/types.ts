@@ -10,7 +10,7 @@ export interface Engine {
    */
   managed(cfg: Config, root: string): Managed[]
   /** Files written once, when missing: the user's own CSS, a favicon. */
-  seeds(cfg: Config): Seed[]
+  seeds(cfg: Config, root: string): Seed[]
   /** The package.json written by `init` (never touched by sync). */
   packageJson(cfg: Config): Record<string, unknown>
   /** npm packages that must be in the site's package.json for this configuration to build. */

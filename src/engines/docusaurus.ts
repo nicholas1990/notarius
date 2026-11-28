@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { darkShades, shades } from '../colors'
 import { type Config, labelFor } from '../config'
@@ -14,7 +14,12 @@ const V = '3.10.2'
 // there is no docs/docs folder and no language is the "source" that gets translated.
 const generatedRoot = (cfg: Config, locale: string) => join(cfg.dir, 'i18n', locale, 'docusaurus-plugin-content-docs', 'current')
 
-function configTs(cfg: Config): string {
+/** The favicon the site already has (static/img/favicon.*), else the SVG that `init` plants. */
+function faviconFile(cfg: Config, root: string): string {
+  return ['favicon.ico', 'favicon.png', 'favicon.svg'].find((f) => existsSync(join(root, cfg.dir, 'static', 'img', f))) ?? 'favicon.svg'
+}
+
+function configTs(cfg: Config, favicon: string): string {
   const themes: string[] = []
   if (cfg.mermaid) themes.push(`'@docusaurus/theme-mermaid'`)
   if (cfg.search) themes.push(`['@easyops-cn/docusaurus-search-local', {hashed: true, language: ${JSON.stringify(cfg.locales)}, docsRouteBasePath: '/', indexBlog: false}]`)
@@ -31,7 +36,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 const config: Config = {
   title: ${q(cfg.name)},
   tagline: ${q(cfg.tagline)},
-  favicon: 'img/favicon.svg',
+  favicon: 'img/${favicon}',
 
   url: ${q(cfg.url)},
   baseUrl: ${q(cfg.baseUrl)},${cfg.repo ? `\n  organizationName: ${q(owner)},\n  projectName: ${q(repoName)},` : ''}
@@ -152,7 +157,7 @@ export const docusaurus: Engine = {
   managed(cfg, root): Managed[] {
     const d = (p: string) => join(cfg.dir, p)
     const files: Managed[] = [
-      { path: d('docusaurus.config.ts'), content: configTs(cfg), style: 'slash' },
+      { path: d('docusaurus.config.ts'), content: configTs(cfg, faviconFile(cfg, root)), style: 'slash' },
       { path: d('sidebars.ts'), content: SIDEBARS, style: 'slash' },
       { path: d('src/css/notarius.css'), content: themeCss(cfg), style: 'block' },
     ]
@@ -166,11 +171,11 @@ export const docusaurus: Engine = {
     return files
   },
 
-  seeds(cfg): Seed[] {
+  seeds(cfg, root): Seed[] {
     const d = (p: string) => join(cfg.dir, p)
     return [
       { path: d('src/css/custom.css'), content: `/* Your own rules for ${cfg.name}. Notarius never rewrites this file. */\n` },
-      { path: d('static/img/favicon.svg'), content: faviconSvg(cfg) },
+    ...(['favicon.ico', 'favicon.png'].some((f) => existsSync(join(root, cfg.dir, 'static', 'img', f))) ? [] : [{ path: d('static/img/favicon.svg'), content: faviconSvg(cfg) }]),
       { path: d('tsconfig.json'), content: JSON.stringify({ extends: '@docusaurus/tsconfig', compilerOptions: { baseUrl: '.' }, exclude: ['.docusaurus', 'build'] }, null, 2) + '\n' },
       { path: d('.gitignore'), content: 'node_modules/\nbuild/\n.docusaurus/\n' },
     ]
