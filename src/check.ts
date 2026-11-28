@@ -48,6 +48,12 @@ export function check(root: string, cfg: Config): Issue[] {
   }
   if (cfg.engine === 'starlight') for (const p of pages) if (!p.rel.includes('/') && !p.home) issues.push({ level: 'warn', message: `${where(p)} is not in a section folder, so the starlight sidebar will not list it` })
 
+  for (const p of pages) {
+    if (p.locale === cfg.defaultLocale) continue
+    const original = pages.find((o) => o.locale === cfg.defaultLocale && o.rel === p.rel)
+    if (original && p.body.trim().length > 40 && p.body.trim() === original.body.trim()) issues.push({ level: 'warn', message: `${where(p)} has the same text as "${cfg.defaultLocale}": not translated yet?` })
+  }
+
   const base = pages.filter((p) => p.locale === cfg.defaultLocale).map((p) => p.rel)
   if (!base.length) issues.push({ level: 'error', message: `no pages in ${neutralRoot(cfg, cfg.defaultLocale)} (the default language, "${cfg.defaultLocale}")` })
   for (const l of cfg.locales) {

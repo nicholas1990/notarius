@@ -276,3 +276,15 @@ test('llms: llms.txt for assistants, with the right plugin and dependency in eac
   expect(file(d.root, 'docs/docusaurus.config.ts')).toContain(`plugins: [['@docusaurus/plugin-client-redirects'`)   // both plugins can be on at once
   expect(file(d.root, 'docs/docusaurus.config.ts')).toMatch(/plugins: \[\['@docusaurus\/plugin-client-redirects'.*\], \['docusaurus-plugin-llms'/)
 })
+
+test('check: a page whose text is the same in two languages is flagged as not translated; short and different ones are not', () => {
+  const cfg = make('docusaurus'), { root } = scaffold(cfg)
+  const long = 'This is a paragraph long enough to be a real page and not a stub or a code-only page.'
+  put(root, 'docs/content/en/01-start/same.md', `---\ntitle: "Same"\n---\n\n${long}\n`); put(root, 'docs/content/it/01-start/same.md', `---\ntitle: "Uguale"\n---\n\n${long}\n`)
+  put(root, 'docs/content/en/01-start/code.md', '---\ntitle: "Code"\n---\n\n`x`\n'); put(root, 'docs/content/it/01-start/code.md', '---\ntitle: "Codice"\n---\n\n`x`\n')
+  put(root, 'docs/content/en/01-start/done.md', `---\ntitle: "Done"\n---\n\n${long}\n`); put(root, 'docs/content/it/01-start/done.md', `---\ntitle: "Fatta"\n---\n\nQuesto \u00e8 un paragrafo scritto in italiano, abbastanza lungo da essere una pagina vera.\n`)
+  syncSite(root, cfg)
+  const warns = check(root, cfg).filter((i) => i.level === 'warn').map((i) => i.message)
+  expect(warns).toContain('docs/content/it/01-start/same.md has the same text as "en": not translated yet?')
+  expect(warns.filter((w) => w.includes('not translated')).length).toBe(1)
+})

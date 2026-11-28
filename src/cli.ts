@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { check } from './check'
+import { loadPages } from './content'
+import { checkExternalLinks } from './links'
 import { CONFIG_FILE, ENGINES, loadConfig, parseConfig } from './config'
 import { engineFor } from './engines'
 import { importDocusaurus } from './import'
@@ -19,7 +21,7 @@ Commands
   init     Create notarius.json and a starter site.   --engine ${ENGINES.join('|')}  --name  --accent  --locales en,it
                                                        --repo owner/name  --tagline  --url  --dir  --mermaid  --no-search
   sync     Generate the engine's pages and config from the content, and plant the starter files that are missing.   --dry-run  --force
-  check    Report content problems, broken links, pages missing in a language, out-of-date files and missing dependencies.   --strict
+  check    Report content problems, broken links, pages missing or not translated, out-of-date files and missing dependencies.   --strict  --links (also ask every external address)
   watch    Keep the site in step: sync now, and again whenever the content or notarius.json changes.
   dev      watch, and start the engine's own development server (npm run start / dev) in the site folder.
   import   Bring an existing Docusaurus site's pages into the content model (docs/content/<language>/).   --from docusaurus  --source <folder>  --force
@@ -44,7 +46,7 @@ async function main(argv: string[]): Promise<number> {
     args: argv, allowPositionals: true,
     options: {
       root: { type: 'string' }, help: { type: 'boolean', short: 'h' }, verbose: { type: 'boolean', short: 'v' },
-      'dry-run': { type: 'boolean' }, force: { type: 'boolean' }, strict: { type: 'boolean' },
+      'dry-run': { type: 'boolean' }, force: { type: 'boolean' }, strict: { type: 'boolean' }, links: { type: 'boolean' },
       engine: { type: 'string' }, from: { type: 'string' }, source: { type: 'string' }, name: { type: 'string' }, accent: { type: 'string' }, locales: { type: 'string' }, repo: { type: 'string' },
       tagline: { type: 'string' }, url: { type: 'string' }, dir: { type: 'string' }, mermaid: { type: 'boolean' }, 'no-search': { type: 'boolean' },
     },
@@ -85,6 +87,7 @@ async function main(argv: string[]): Promise<number> {
     }
     if (cmd === 'check') {
       const issues = check(root, cfg)
+      if (values.links) issues.push(...(await checkExternalLinks(cfg, loadPages(root, cfg))))
       for (const i of issues) console.log(`${i.level === 'error' ? 'error' : 'warn '} ${i.message}`)
       const errors = issues.filter((i) => i.level === 'error').length, warns = issues.length - errors
       console.log(issues.length ? `${errors} error(s), ${warns} warning(s)` : 'ok')
