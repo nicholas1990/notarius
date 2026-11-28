@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 import { check } from './check'
 import { CONFIG_FILE, ENGINES, loadConfig, parseConfig } from './config'
 import { engineFor } from './engines'
+import { importDocusaurus } from './import'
 import { type Result, eject } from './managed'
 import { syncSite } from './site'
 
@@ -15,14 +16,15 @@ Usage: notarius <command> [options]
 Commands
   init     Create notarius.json and a starter site.   --engine ${ENGINES.join('|')}  --name  --accent  --locales en,it
                                                        --repo owner/name  --tagline  --url  --dir  --mermaid  --no-search
-  sync     Write the files Notarius manages (and the starter files that are missing).   --dry-run  --force
-  check    Report out-of-date files, missing dependencies and pages missing in a language.   --strict
+  sync     Generate the engine's pages and config from the content, and plant the starter files that are missing.   --dry-run  --force
+  check    Report content problems, broken links, pages missing in a language, out-of-date files and missing dependencies.   --strict
+  import   Bring an existing Docusaurus site's pages into the content model (docs/content/<language>/).   --from docusaurus  --source <folder>  --force
   eject    Stop managing the files: the site stays as it is, Notarius leaves it alone.
 
 Options for every command: --root <folder> (default: the current folder), --help`
 
-const MARK: Record<Result['status'], string> = { created: '+', updated: '~', unchanged: '=', yours: '!', seeded: '+', kept: '.' }
-const NOTE: Partial<Record<Result['status'], string>> = { created: 'created', updated: 'updated', yours: 'not managed, left alone (use --force to take it over)', seeded: 'starter file' }
+const MARK: Record<Result['status'], string> = { created: '+', updated: '~', unchanged: '=', yours: '!', seeded: '+', kept: '.', removed: '-' }
+const NOTE: Partial<Record<Result['status'], string>> = { created: 'created', updated: 'updated', yours: 'not managed, left alone (use --force to take it over)', seeded: 'starter file', removed: 'no longer comes from any page' }
 
 function show(results: Result[], verbose: boolean) {
   for (const r of results) {
@@ -30,7 +32,7 @@ function show(results: Result[], verbose: boolean) {
     console.log(`  ${MARK[r.status]} ${r.path}${NOTE[r.status] ? `  (${NOTE[r.status]})` : ''}`)
   }
   const n = (s: Result['status']) => results.filter((r) => r.status === s).length
-  console.log(`${n('created') + n('seeded')} created, ${n('updated')} updated, ${n('unchanged') + n('kept')} unchanged${n('yours') ? `, ${n('yours')} left alone` : ''}`)
+  console.log(`${n('created') + n('seeded')} created, ${n('updated')} updated, ${n('unchanged') + n('kept')} unchanged${n('removed') ? `, ${n('removed')} removed` : ''}${n('yours') ? `, ${n('yours')} left alone` : ''}`)
 }
 
 function main(argv: string[]): number {
@@ -39,7 +41,7 @@ function main(argv: string[]): number {
     options: {
       root: { type: 'string' }, help: { type: 'boolean', short: 'h' }, verbose: { type: 'boolean', short: 'v' },
       'dry-run': { type: 'boolean' }, force: { type: 'boolean' }, strict: { type: 'boolean' },
-      engine: { type: 'string' }, name: { type: 'string' }, accent: { type: 'string' }, locales: { type: 'string' }, repo: { type: 'string' },
+      engine: { type: 'string' }, from: { type: 'string' }, source: { type: 'string' }, name: { type: 'string' }, accent: { type: 'string' }, locales: { type: 'string' }, repo: { type: 'string' },
       tagline: { type: 'string' }, url: { type: 'string' }, dir: { type: 'string' }, mermaid: { type: 'boolean' }, 'no-search': { type: 'boolean' },
     },
   })
@@ -83,6 +85,14 @@ function main(argv: string[]): number {
       const errors = issues.filter((i) => i.level === 'error').length, warns = issues.length - errors
       console.log(issues.length ? `${errors} error(s), ${warns} warning(s)` : 'ok')
       return errors || (values.strict && warns) ? 1 : 0
+    }
+    if (cmd === 'import') {
+      if (values.from !== 'docusaurus') throw new Error('Say what to import from: --from docusaurus')
+      const r = importDocusaurus(root, cfg, { source: values.source, force: values.force })
+      console.log(`Imported ${r.written.length} file(s) into ${join(cfg.dir, 'content')}.`)
+      if (r.notes.length) { console.log('Not carried over:'); for (const n of r.notes) console.log(`  - ${n}`) }
+      console.log('\nNext: notarius check, then notarius sync.')
+      return 0
     }
     if (cmd === 'eject') {
       const released = eject(root, engine.managed(cfg, root))
