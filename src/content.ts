@@ -101,6 +101,21 @@ export function mapLinks(body: string, fn: (path: string, anchor: string) => str
   }).join('\n')
 }
 
+/**
+ * Calls `fn` for every Markdown image whose address is relative (not a URL, not absolute), with its alt text and path.
+ * Fenced code blocks are skipped.
+ */
+export function forEachImage(body: string, fn: (alt: string, path: string) => void): void {
+  let fence = false
+  for (const line of body.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue }
+    if (fence) continue
+    for (const m of line.matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(m[2]) && !m[2].startsWith('/') && !m[2].startsWith('#')) fn(m[1], m[2])
+    }
+  }
+}
+
 /** The page a relative link points at, if it exists. */
 export function linkTarget(page: Page, path: string, pages: Page[]): Page | undefined {
   const rel = posix.normalize(posix.join(posix.dirname(page.rel), path))

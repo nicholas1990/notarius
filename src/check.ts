@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
+import { checkAssets, listAssets } from './assets'
 import type { Config } from './config'
-import { linkTarget, listPages, loadPages, mapLinks, neutralRoot } from './content'
+import { forEachImage, linkTarget, listPages, loadPages, mapLinks, neutralRoot } from './content'
 import { engineFor } from './engines'
 import { isManaged, stamped } from './managed'
 import { staleFiles } from './site'
@@ -25,6 +26,15 @@ export function check(root: string, cfg: Config): Issue[] {
       return null
     })
   }
+  const assets = listAssets(root, cfg)
+  for (const p of pages) {
+    forEachImage(p.body, (alt, path) => {
+      const rel = posix.normalize(posix.join(posix.dirname(p.rel), path.split(/[?#]/)[0]))
+      if (!assets.some((a) => a.locale === p.locale && a.rel === rel)) issues.push({ level: 'error', message: `${where(p)}: broken image ${path}` })
+      if (!alt.trim()) issues.push({ level: 'warn', message: `${where(p)}: the image ${path} has no alt text` })
+    })
+  }
+  issues.push(...checkAssets(root, cfg, engine))
   for (const l of cfg.locales) {
     const homes = pages.filter((p) => p.locale === l && p.home)
     if (homes.length > 1) issues.push({ level: 'error', message: `"${l}" has ${homes.length} pages marked home: ${homes.map((h) => h.rel).join(', ')}` })

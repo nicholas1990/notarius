@@ -1,6 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Config } from './config'
+import { syncAssets } from './assets'
 import { listFiles, starterPages } from './content'
 import { engineFor } from './engines'
 import { type Managed, type Result, type SyncOptions, isManaged, sync } from './managed'
@@ -36,5 +37,5 @@ export function syncSite(root: string, cfg: Config, opts: SyncOptions = {}): Res
     if (!opts.dryRun) rmSync(join(root, path))
     return { path, status: 'removed' }
   })
-  return [...written, ...removed, ...seeded]
+  return [...written, ...syncAssets(root, cfg, engine, opts), ...removed, ...seeded]
 }

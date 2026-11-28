@@ -46,8 +46,9 @@ test('import then sync: a Docusaurus site goes through the neutral model and com
   put(root, 'docs/package.json', '{}')
 
   const report = importDocusaurus(root, cfg, { source: 'legacy/{locale}' })
-  expect(report.written.length).toBe(4)   // three pages/categories... and the category: 3 pages + 1 category
-  expect(report.notes).toEqual(['en/02-use/shot.png: not copied (only .md pages and _category_.json are part of the content model)'])
+  expect(report.written.length).toBe(5)   // 3 pages, 1 category and the image next to them
+  expect(report.notes).toEqual([])
+  expect(readFileSync(join(root, 'docs/content/en/02-use/shot.png'), 'utf8')).toBe('not really a picture')
   expect(() => importDocusaurus(root, cfg, { source: 'legacy/{locale}' })).toThrow('already has pages')   // never overwrites silently
   expect(file(root, 'docs/content/en/01-start/intro.md')).toContain('label: "Introduction"')
 
@@ -58,6 +59,7 @@ test('import then sync: a Docusaurus site goes through the neutral model and com
   expect(out('01-start/intro.md')).toContain('# reddit-mcp\n\nSee [setup](./setup.md#a) and [use](../02-use/guide.md).')
   expect(out('01-start/intro.md')).toContain(':::info\nNote.\n:::')
   expect(out('01-start/setup.md')).toContain('# Setup\n\nInstall.'); expect(out('02-use/guide.md')).toContain('title: "Guide"')
+  expect(readFileSync(join(root, 'docs/i18n/en/docusaurus-plugin-content-docs/current/02-use/shot.png'), 'utf8')).toBe('not really a picture')
 
   const star = parseConfig({ engine: 'starlight', name: 'demo', repo: 'me/demo', locales: ['en'] })
   syncSite(root, star)

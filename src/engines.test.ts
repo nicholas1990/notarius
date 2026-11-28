@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { MANIFEST } from './assets'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { check } from './check'
@@ -187,5 +188,40 @@ test('both engines write the same kind of site from the same config', () => {
     expect(engine.managed(cfg, tmp()).length).toBeGreaterThanOrEqual(2)
     expect(engine.generatedRoot(cfg, 'it')).toContain('it')
     expect(engine.requiredDeps(cfg).every((d) => d in (engine.packageJson(cfg).dependencies as object))).toBe(true)
+  }
+})
+
+test('assets: files next to the pages are copied to both engines, and removed when they leave the content', () => {
+  const PNG = Buffer.from([137, 80, 78, 71, 0, 255, 254, 1])
+  for (const id of ['docusaurus', 'starlight']) {
+    const cfg = make(id), { root } = scaffold(cfg)
+    const gen = (l: string, p: string) => join(root, cfg.engine === 'docusaurus' ? `docs/i18n/${l}/docusaurus-plugin-content-docs/current/${p}` : `docs/src/content/docs/${l}/${p}`)
+    put(root, 'docs/content/en/01-start/intro.md', '---\ntitle: "Hi"\nhome: true\n---\n\n![Shot](./shot.png) and ![Other](../img/logo.png "Logo") and ![Web](https://x.test/a.png)\n\n```md\n![in code](./nope.png)\n```\n')
+    mkdirSync(join(root, 'docs/content/en/01-start'), { recursive: true }); writeFileSync(join(root, 'docs/content/en/01-start/shot.png'), PNG)
+    mkdirSync(join(root, 'docs/content/en/img'), { recursive: true }); writeFileSync(join(root, 'docs/content/en/img/logo.png'), PNG)
+    syncSite(root, cfg)
+    expect(readFileSync(gen('en', '01-start/shot.png')).equals(PNG)).toBe(true)   // byte for byte
+    expect(readFileSync(gen('en', 'img/logo.png')).equals(PNG)).toBe(true)
+    expect(JSON.parse(readFileSync(gen('en', MANIFEST), 'utf8')).files).toEqual(['01-start/shot.png', 'img/logo.png'])
+    expect(check(root, cfg).filter((i) => i.level === 'error').map((i) => i.message)).toEqual([])
+    const home = readFileSync(gen('en', cfg.engine === 'docusaurus' ? '01-start/intro.md' : 'index.md'), 'utf8')
+    if (cfg.engine === 'starlight') { expect(home).toContain('![Shot](./01-start/shot.png)'); expect(home).toContain('![Other](./img/logo.png "Logo")') }   // the home page moved to the root
+    else expect(home).toContain('![Shot](./shot.png)')
+    expect(home).toContain('![Web](https://x.test/a.png)'); expect(home).toContain('![in code](./nope.png)')
+
+    writeFileSync(gen('en', '01-start/shot.png'), 'changed')   // a copy that no longer matches the content file is out of date
+    expect(check(root, cfg).map((i) => i.message)).toContain(`${cfg.engine === 'docusaurus' ? DOC : STAR}/01-start/shot.png is out of date: run "notarius sync"`)
+    syncSite(root, cfg, { force: true }); expect(readFileSync(gen('en', '01-start/shot.png')).equals(PNG)).toBe(true)
+
+    rmSync(join(root, 'docs/content/en/img/logo.png'))
+    const msgs = check(root, cfg).map((i) => i.message)
+    expect(msgs.some((m) => m.includes('broken image ../img/logo.png'))).toBe(true); expect(msgs.some((m) => m.includes('img/logo.png no longer comes from any file'))).toBe(true)
+    syncSite(root, cfg)
+    expect(existsSync(gen('en', 'img/logo.png'))).toBe(false); expect(existsSync(gen('en', '01-start/shot.png'))).toBe(true)
+    rmSync(join(root, 'docs/content/en/01-start/shot.png')); put(root, 'docs/content/en/01-start/intro.md', '---\ntitle: "Hi"\nhome: true\n---\n\n![](https://x.test/a.png) ![](./gone.png)\n')
+    syncSite(root, cfg)
+    expect(existsSync(gen('en', MANIFEST))).toBe(false)   // no assets left: no manifest
+    const last = check(root, cfg)
+    expect(last.some((i) => i.message.includes('broken image ./gone.png'))).toBe(true); expect(last.some((i) => i.level === 'warn' && i.message.includes('has no alt text'))).toBe(true)
   }
 })

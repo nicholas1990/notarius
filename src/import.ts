@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix, resolve } from 'node:path'
 import type { Config } from './config'
+import { isAsset } from './assets'
 import { listFiles, listPages, neutralRoot } from './content'
 import { pretty } from './engines/common'
 import { parseFrontMatter, yamlValue } from './frontmatter'
@@ -85,8 +86,13 @@ export function importDocusaurus(root: string, cfg: Config, opts: { source?: str
       } else if (rel.endsWith('/_category_.json') || rel === '_category_.json') {
         const r = categoryToNeutral(readFileSync(from, 'utf8'), `${locale}/${rel}`)
         out(rel, r.content); report.notes.push(...r.notes)
+      } else if (isAsset(posix.basename(rel))) {
+        const full = join(root, target, rel)   // images and other files next to the pages are carried as they are
+        mkdirSync(dirname(full), { recursive: true })
+        copyFileSync(from, full)
+        report.written.push(join(target, rel))
       } else {
-        report.notes.push(`${locale}/${rel}: not copied (only .md pages and _category_.json are part of the content model)`)
+        report.notes.push(`${locale}/${rel}: not copied (only .md pages, _category_.json and the files next to them are part of the content model)`)
       }
     }
   }

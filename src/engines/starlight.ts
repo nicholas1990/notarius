@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { shades, withLightness } from '../colors'
 import { type Config, labelFor } from '../config'
 import { type Page, linkTarget, loadPages, mapLinks, neutralRoot, pageTitle } from '../content'
@@ -132,11 +132,31 @@ export function pageContent(cfg: Config, p: Page, pages: Page[]): string {
     if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return line }
     return fence ? line : line.replace(/^(\s*:::)(info|warning)\b/, (_, a: string, kind: string) => a + ASIDES[kind])
   })
-  const body = mapLinks(lines.join('\n'), (path, anchor) => {
+  const linked = mapLinks(lines.join('\n'), (path, anchor) => {
     const target = linkTarget(p, path, pages)
     return target ? urlOf(cfg, target) + anchor : null
   })
+  const body = rebase(linked, posix.dirname(p.rel), posix.dirname(outPath(p)))
   return `---\n${fm.join('\n')}\n---\n\n${body.trim()}\n`
+}
+
+/**
+ * A page that moves (the home page becomes index.md) keeps working only if its relative references to files, such as
+ * images, are rewritten for the new place. Links to .md pages are already addresses by now, and are left as they are.
+ */
+function rebase(body: string, fromDir: string, toDir: string): string {
+  if (fromDir === toDir) return body
+  let fence = false
+  return body.split('\n').map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return line }
+    if (fence) return line
+    return line.replace(/(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g, (all, open: string, target: string, close: string) => {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(target) || /^[/#]/.test(target) || /\.md(#.*)?$/.test(target)) return all
+      const at = target.search(/[?#]/), path = at < 0 ? target : target.slice(0, at), tail = at < 0 ? '' : target.slice(at)
+      const moved = posix.relative(toDir, posix.join(fromDir, path)) || '.'
+      return `${open}${moved.startsWith('.') ? moved : `./${moved}`}${tail}${close}`
+    })
+  }).join('\n')
 }
 
 const CONTENT_CONFIG = `import { defineCollection } from 'astro:content';

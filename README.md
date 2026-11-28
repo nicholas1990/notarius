@@ -50,6 +50,7 @@ See [the setup](./setup.md#install) and [the guide](../02-use/guide.md).
 ```
 
 - Links to other pages are **relative links to their `.md` files**, as they would be on GitHub. `check` fails on a broken one.
+- Images and other files sit **next to the pages**, in the same folders (`![Alt text](./shot.png)`). They are copied byte for byte to each engine, and removed from the site when they leave the content. `check` fails on a broken image and warns about a missing alt text.
 - Sections are folders with a number prefix; the sidebar is built from them.
 - Admonitions use `:::note`, `:::tip`, `:::caution`, `:::danger`, and also `:::info` and `:::warning`.
 - Only `.md` pages. Unknown front matter keys, lists and nested values are errors, so nothing is quietly ignored.
@@ -88,7 +89,7 @@ notarius import --from docusaurus --source "docs/i18n/{locale}/docusaurus-plugin
 notarius check && notarius sync
 ```
 
-In Docusaurus the front matter title is the sidebar name and the heading is written in the body; in the content model the title is the heading and the label is the sidebar name. `import` makes that change (`# heading` becomes `title`, the old `title` becomes `label`, `sidebar_position` becomes `order`, `slug: /` becomes `home: true`) and **lists everything it could not carry**: other front matter keys, MDX imports, images. Nothing is dropped silently.
+In Docusaurus the front matter title is the sidebar name and the heading is written in the body; in the content model the title is the heading and the label is the sidebar name. `import` makes that change (`# heading` becomes `title`, the old `title` becomes `label`, `sidebar_position` becomes `order`, `slug: /` becomes `home: true`) and carries the images next to the pages. It **lists everything it could not carry**: other front matter keys, MDX imports, files outside the docs folder. Nothing is dropped silently.
 
 ## notarius.json
 
