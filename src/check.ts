@@ -35,8 +35,6 @@ export function check(root: string, cfg: Config): Issue[] {
     else if (have !== stamped(f)) issues.push({ level: 'error', message: `${f.path} is out of date: run "notarius sync"` })
   }
 
-  if (cfg.engine === 'starlight' && cfg.footer) issues.push({ level: 'warn', message: '"footer" is ignored by the starlight engine (it has no footer text setting)' })
-
   const pkgPath = join(root, cfg.dir, 'package.json')
   if (!existsSync(pkgPath)) issues.push({ level: 'warn', message: `${join(cfg.dir, 'package.json')} is missing: the site cannot be built yet` })
   else {

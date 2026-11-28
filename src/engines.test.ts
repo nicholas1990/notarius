@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { check } from './check'
@@ -84,4 +84,21 @@ test('both engines write the same kind of site from the same config', () => {
     expect(engine.contentRoot(cfg, 'it')).toContain('it')
     expect(engine.requiredDeps(cfg).every((d) => d in (engine.packageJson(cfg).dependencies as object))).toBe(true)
   }
+})
+
+test('starlight: the footer text is not lost: it goes in a managed component wrapping the default footer', () => {
+  const cfg = make('starlight')
+  const { root } = scaffold(cfg)
+  const c = file(root, 'docs/astro.config.mjs'), f = file(root, 'docs/src/components/NotariusFooter.astro')
+  expect(c).toContain(`components: { Footer: './src/components/NotariusFooter.astro' }`)
+  expect(f.startsWith('---\n// Managed by Notarius')).toBe(true)   // the marker sits inside the frontmatter fence
+  expect(f).toContain(`import Default from '@astrojs/starlight/components/Footer.astro'`); expect(f).toContain('<p class="notarius-footer">Independent project.</p>')
+  expect(file(root, 'docs/src/styles/notarius.css')).toContain('.notarius-footer')
+  expect(check(root, cfg)).toEqual([])   // no warning: nothing is ignored any more
+
+  const noFooter = make('starlight', { footer: undefined }), r2 = scaffold(noFooter)
+  expect(file(r2.root, 'docs/astro.config.mjs')).not.toContain('components:'); expect(existsSync(join(r2.root, 'docs/src/components/NotariusFooter.astro'))).toBe(false)
+
+  const html = make('starlight', { footer: 'A & B <not html>' })
+  expect(file(scaffold(html).root, 'docs/src/components/NotariusFooter.astro')).toContain('A &amp; B &lt;not html&gt;')
 })

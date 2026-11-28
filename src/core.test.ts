@@ -57,3 +57,14 @@ test('eject: removes the marker so the file is the site\'s own, and sync then le
   expect(eject(root, managed)).toEqual([])
   expect(existsSync(join(root, 'nope'))).toBe(false); mkdirSync(join(root, 'nope'))
 })
+
+test('astro components: the marker goes inside the frontmatter fence, and eject removes it from there', () => {
+  const root = tmp()
+  const managed: Managed[] = [{ path: 'F.astro', content: '---\nimport X from "x"\n---\n<X />\n', style: 'astro' }]
+  sync(root, managed, [])
+  const text = readFileSync(join(root, 'F.astro'), 'utf8')
+  expect(text).toBe(`---\n// ${MARKER} (notarius sync). Do not edit: change notarius.json, or put your own rules in a file Notarius does not manage.\nimport X from "x"\n---\n<X />\n`)
+  expect(isManaged(text)).toBe(true); expect(sync(root, managed, [])[0].status).toBe('unchanged')
+  expect(eject(root, managed)).toEqual(['F.astro'])
+  expect(readFileSync(join(root, 'F.astro'), 'utf8')).toBe('---\nimport X from "x"\n---\n<X />\n')
+})

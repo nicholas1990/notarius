@@ -2,15 +2,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 /** A file Notarius owns and rewrites on every sync. It carries a first-line marker so it is recognisable. */
-export type Managed = { path: string; content: string; style: 'slash' | 'block' }
+export type Managed = { path: string; content: string; style: 'slash' | 'block' | 'astro' }
 /** A file written once, when it is missing, and never touched again: from then on it is the site's own. */
 export type Seed = { path: string; content: string }
 
 export const MARKER = 'Managed by Notarius'
 const NOTE = `${MARKER} (notarius sync). Do not edit: change notarius.json, or put your own rules in a file Notarius does not manage.`
 
-export const header = (style: Managed['style']) => (style === 'slash' ? `// ${NOTE}\n` : `/* ${NOTE} */\n`)
-export const stamped = (f: Managed) => header(f.style) + f.content
+export const header = (style: Managed['style']) => (style === 'block' ? `/* ${NOTE} */\n` : `// ${NOTE}\n`)
+/** The file as written to disk: the marker goes first, or, for an .astro component, just inside its opening --- fence. */
+export const stamped = (f: Managed) => (f.style === 'astro' ? `---\n${header('astro')}${f.content.replace(/^---\n/, '')}` : header(f.style) + f.content)
 export const isManaged = (text: string) => text.split('\n', 2).some((l) => l.includes(MARKER))
 
 export type Status = 'created' | 'updated' | 'unchanged' | 'yours' | 'seeded' | 'kept'

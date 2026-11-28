@@ -43,7 +43,7 @@ ${cfg.mermaid ? '    mermaid(),\n' : ''}    starlight({
       locales: {
 ${locales}
       },
-      customCss: ['./src/styles/notarius.css', './src/styles/custom.css'],
+      customCss: ['./src/styles/notarius.css', './src/styles/custom.css'],${cfg.footer ? `\n      components: { Footer: './src/components/NotariusFooter.astro' },` : ''}
       pagefind: ${cfg.search},
 ${sidebar(cfg, root)}    }),
   ],
@@ -73,8 +73,27 @@ function themeCss(cfg: Config): string {
   max-width: 100%;
   height: auto;
 }
-`
+${cfg.footer ? `
+/* The footer text from notarius.json (see components/NotariusFooter.astro). */
+.notarius-footer {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
 }
+` : ''}`
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** Starlight has no footer text setting, so the text goes in a component that wraps the default footer. */
+const footerComponent = (text: string) => `---
+import Default from '@astrojs/starlight/components/Footer.astro';
+---
+
+<Default {...Astro.props}><slot /></Default>
+<p class="notarius-footer">${escapeHtml(text)}</p>
+`
 
 const CONTENT_CONFIG = `import { defineCollection } from 'astro:content';
 import { docsLoader } from '@astrojs/starlight/loaders';
@@ -94,6 +113,7 @@ export const starlight: Engine = {
     return [
       { path: d('astro.config.mjs'), content: configMjs(cfg, root), style: 'slash' },
       { path: d('src/styles/notarius.css'), content: themeCss(cfg), style: 'block' },
+      ...(cfg.footer ? [{ path: d('src/components/NotariusFooter.astro'), content: footerComponent(cfg.footer), style: 'astro' as const }] : []),
     ]
   },
 

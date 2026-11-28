@@ -56,7 +56,7 @@ All commands take `--root <folder>` (default: the current folder).
 | `mermaid` | `false` | Mermaid diagrams |
 | `search` | `true` | Local search |
 | `dir` | `docs` | Folder of the site, inside the project |
-| `footer` | none | Footer text (Docusaurus only) |
+| `footer` | none | Text shown at the bottom of every page. Docusaurus has a footer setting; for Starlight Notarius writes a small component that wraps the default footer |
 
 Unknown keys are an error, so a typo does not silently do nothing.
 
@@ -66,7 +66,7 @@ Notarius owns only a few files, and each starts with a `Managed by Notarius` lin
 
 | | Docusaurus | Starlight |
 | --- | --- | --- |
-| Managed (rewritten by `sync`) | `docusaurus.config.ts`, `sidebars.ts`, `src/css/notarius.css` | `astro.config.mjs`, `src/styles/notarius.css` |
+| Managed (rewritten by `sync`) | `docusaurus.config.ts`, `sidebars.ts`, `src/css/notarius.css` | `astro.config.mjs`, `src/styles/notarius.css`, and `src/components/NotariusFooter.astro` when `footer` is set |
 | Yours (written once, never touched) | `src/css/custom.css`, `package.json`, `tsconfig.json`, favicon, all pages | `src/styles/custom.css`, `package.json`, `src/content.config.ts`, favicon, all pages |
 
 Put your own CSS in `custom.css`, and add pages freely. If you replace a managed file with your own, `sync` sees there is no marker and leaves it alone.
