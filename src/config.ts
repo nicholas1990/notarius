@@ -24,11 +24,13 @@ export type Config = {
   branch: string
   /** Docusaurus only: build with Docusaurus Faster (rspack + swc). */
   faster: boolean
+  /** Write llms.txt and llms-full.txt, so assistants can read the docs without parsing HTML. */
+  llms: boolean
 }
 
 export const CONFIG_FILE = 'notarius.json'
 
-const KEYS = ['engine', 'name', 'tagline', 'url', 'baseUrl', 'repo', 'accent', 'locales', 'defaultLocale', 'mermaid', 'search', 'dir', 'footer', 'branch', 'faster', '$schema']
+const KEYS = ['engine', 'name', 'tagline', 'url', 'baseUrl', 'repo', 'accent', 'locales', 'defaultLocale', 'mermaid', 'search', 'dir', 'footer', 'branch', 'faster', 'llms', '$schema']
 const LABELS: Record<string, string> = { en: 'English', it: 'Italiano', fr: 'Français', de: 'Deutsch', es: 'Español', pt: 'Português', nl: 'Nederlands' }
 
 export const labelFor = (locale: string) => LABELS[locale] ?? locale
@@ -95,7 +97,7 @@ export function parseConfig(raw: unknown): Config {
   if (!baseUrl.startsWith('/') || !baseUrl.endsWith('/')) problems.push('"baseUrl" must start and end with /')
 
   if (problems.length) throw new Error(`Invalid ${CONFIG_FILE}:\n- ${problems.join('\n- ')}`)
-  return { engine: engine!, name: name!, tagline: str('tagline', '')!, url, baseUrl, repo, accent: accent.toLowerCase(), locales, defaultLocale, mermaid: bool('mermaid', false), search: bool('search', true), dir, footer, branch: str('branch', 'main')!, faster: bool('faster', true) }
+  return { engine: engine!, name: name!, tagline: str('tagline', '')!, url, baseUrl, repo, accent: accent.toLowerCase(), locales, defaultLocale, mermaid: bool('mermaid', false), search: bool('search', true), dir, footer, branch: str('branch', 'main')!, faster: bool('faster', true), llms: bool('llms', false) }
 }
 
 export function loadConfig(root: string): Config {

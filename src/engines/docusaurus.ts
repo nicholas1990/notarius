@@ -69,6 +69,10 @@ function configTs(cfg: Config, favicon: string, pages: Page[]): string {
   const footer = cfg.footer?.[cfg.defaultLocale]
   const aliased = redirectsOf(pages)
   const redirects = Object.keys(aliased).length ? aliased : null
+  const plugins: string[] = []
+  if (redirects) plugins.push(`['@docusaurus/plugin-client-redirects', {redirects: redirects[process.env.DOCUSAURUS_CURRENT_LOCALE ?? ${q(cfg.defaultLocale)}] ?? []}]`)
+  // llms.txt reads the pages where Docusaurus does, served from the root (routeBasePath '/'); for another language it takes the translated copy of the same page.
+  if (cfg.llms) plugins.push(`['docusaurus-plugin-llms', {docsDir: [{path: ${q(generatedRoot({ ...cfg, dir: '.' }, cfg.defaultLocale))}, routeBasePath: '/'}], title: ${q(cfg.name)}, description: ${q(cfg.tagline)}}]`)
   return `import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
@@ -101,7 +105,7 @@ ${redirects ? `// Old addresses of pages (the aliases in their front matter), fo
   future: {
     v4: true, // opt in to the behaviour Docusaurus 4 will have (CSS cascade layers, cleaner head tags)${cfg.faster ? '\n    faster: true, // rspack, swc and lightning CSS: much faster builds' : ''}
   },
-  headTags: [{tagName: 'meta', attributes: {name: 'theme-color', content: ${q(cfg.accent)}}}],${redirects ? `\n  plugins: [['@docusaurus/plugin-client-redirects', {redirects: redirects[process.env.DOCUSAURUS_CURRENT_LOCALE ?? ${q(cfg.defaultLocale)}] ?? []}]],` : ''}
+  headTags: [{tagName: 'meta', attributes: {name: 'theme-color', content: ${q(cfg.accent)}}}],${plugins.length ? `\n  plugins: [${plugins.join(', ')}],` : ''}
 ${themes.length ? `\n  themes: [${themes.join(', ')}],\n` : ''}
   presets: [
     [
@@ -244,6 +248,7 @@ export const docusaurus: Engine = {
       '@docusaurus/core': V, '@docusaurus/preset-classic': V, '@mdx-js/react': '^3.0.0', clsx: '^2.0.0', 'prism-react-renderer': '^2.3.0', react: '^19.0.0', 'react-dom': '^19.0.0',
     }
     if (cfg.faster) deps['@docusaurus/faster'] = V
+    if (cfg.llms) deps['docusaurus-plugin-llms'] = '^0.6.2'
     if (cfg.mermaid) deps['@docusaurus/theme-mermaid'] = V
     if (cfg.search) deps['@easyops-cn/docusaurus-search-local'] = '^0.55.3'
     return {
@@ -258,6 +263,6 @@ export const docusaurus: Engine = {
   },
 
   requiredDeps(cfg, pages) {
-    return ['@docusaurus/core', '@docusaurus/preset-classic', ...(pages.some((p) => p.aliases.length) ? ['@docusaurus/plugin-client-redirects'] : []), ...(cfg.faster ? ['@docusaurus/faster'] : []), ...(cfg.mermaid ? ['@docusaurus/theme-mermaid'] : []), ...(cfg.search ? ['@easyops-cn/docusaurus-search-local'] : [])]
+    return ['@docusaurus/core', '@docusaurus/preset-classic', ...(pages.some((p) => p.aliases.length) ? ['@docusaurus/plugin-client-redirects'] : []), ...(cfg.llms ? ['docusaurus-plugin-llms'] : []), ...(cfg.faster ? ['@docusaurus/faster'] : []), ...(cfg.mermaid ? ['@docusaurus/theme-mermaid'] : []), ...(cfg.search ? ['@easyops-cn/docusaurus-search-local'] : [])]
   },
 }

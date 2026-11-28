@@ -125,6 +125,7 @@ In Docusaurus the front matter title is the sidebar name and the heading is writ
 | `dir` | `docs` | Folder of the site, inside the project |
 | `footer` | none | Text shown at the bottom of every page: one string, or one per language. Docusaurus has a footer setting (other languages use a theme translation); for Starlight Notarius writes a small component that wraps the default footer |
 | `branch` | `main` | The branch the "Edit this page" links point to (Docusaurus) |
+| `llms` | `false` | Write `llms.txt` and `llms-full.txt`, so assistants can read the docs without parsing HTML. Docusaurus uses [docusaurus-plugin-llms](https://github.com/rachfop/docusaurus-plugin-llms) (one set per language); Starlight uses [starlight-llms-txt](https://github.com/delucis/starlight-llms-txt) (default language only). Needs the plugin's npm package |
 | `faster` | `true` | Docusaurus only: build with [Docusaurus Faster](https://docusaurus.io/blog/releases/3.6#docusaurus-faster) (rspack, swc, lightning CSS). Needs `@docusaurus/faster` |
 
 Unknown keys are an error, so a typo does not silently do nothing.

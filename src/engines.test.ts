@@ -255,3 +255,23 @@ test('aliases: old addresses redirect to the page, in each engine and each langu
   expect(msgs).toContain('docs/content/en/02-use/other.md: the alias /old-home is already used by 01-start/intro.md')
   expect(msgs.filter((m) => m.includes('must be a path inside the language')).length).toBe(2)
 })
+
+test('llms: llms.txt for assistants, with the right plugin and dependency in each engine; off by default', () => {
+  const off = scaffold(make('docusaurus'))
+  expect(file(off.root, 'docs/docusaurus.config.ts')).not.toContain('docusaurus-plugin-llms'); expect(file(scaffold(make('starlight')).root, 'docs/astro.config.mjs')).not.toContain('llms')
+
+  const doc = make('docusaurus', { llms: true }), d = scaffold(doc)
+  expect(file(d.root, 'docs/docusaurus.config.ts')).toContain(`plugins: [['docusaurus-plugin-llms', {docsDir: [{path: "i18n/en/docusaurus-plugin-content-docs/current", routeBasePath: '/'}], title: "demo", description: "A demo"}]]`)
+  expect((engineFor('docusaurus').packageJson(doc) as any).dependencies['docusaurus-plugin-llms']).toBe('^0.6.2')
+  expect(engineFor('docusaurus').requiredDeps(doc, [])).toContain('docusaurus-plugin-llms')
+
+  const star = make('starlight', { llms: true }), s = scaffold(star)
+  const c = file(s.root, 'docs/astro.config.mjs')
+  expect(c).toContain(`import starlightLlmsTxt from 'starlight-llms-txt'`); expect(c).toContain('plugins: [starlightLlmsTxt()],')
+  expect((engineFor('starlight').packageJson(star) as any).dependencies['starlight-llms-txt']).toBe('^0.12.0')
+  expect(check(s.root, star)).toEqual([])
+
+  put(d.root, 'docs/content/en/01-start/other.md', '---\ntitle: "O"\naliases: ["/old"]\n---\n\nx\n'); put(d.root, 'docs/content/it/01-start/other.md', '---\ntitle: "A"\n---\n\nx\n'); syncSite(d.root, doc)
+  expect(file(d.root, 'docs/docusaurus.config.ts')).toContain(`plugins: [['@docusaurus/plugin-client-redirects'`)   // both plugins can be on at once
+  expect(file(d.root, 'docs/docusaurus.config.ts')).toMatch(/plugins: \[\['@docusaurus\/plugin-client-redirects'.*\], \['docusaurus-plugin-llms'/)
+})

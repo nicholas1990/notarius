@@ -50,7 +50,7 @@ function configMjs(cfg: Config, root: string, pages: Page[]): string {
   const locales = cfg.locales.map((l) => `        ${q(l)}: { label: ${q(labelFor(l))}, lang: ${q(l)} },`).join('\n')
   return `import { defineConfig } from 'astro/config'
 import starlight from '@astrojs/starlight'
-${cfg.mermaid ? "import mermaid from 'astro-mermaid'\n" : ''}
+${cfg.mermaid ? "import mermaid from 'astro-mermaid'\n" : ''}${cfg.llms ? "import starlightLlmsTxt from 'starlight-llms-txt'\n" : ''}
 export default defineConfig({
   site: ${q(cfg.url)},
   base: ${q(cfg.baseUrl)},
@@ -63,7 +63,7 @@ ${cfg.mermaid ? '    mermaid(),\n' : ''}    starlight({
 ${locales}
       },
       customCss: ['./src/styles/notarius.css', './src/styles/custom.css'],${cfg.footer ? `\n      components: { Footer: './src/components/NotariusFooter.astro' },` : ''}
-      pagefind: ${cfg.search},
+      pagefind: ${cfg.search},${cfg.llms ? '\n      plugins: [starlightLlmsTxt()],' : ''}
 ${sidebar(cfg, root, pages)}    }),
   ],
 })
@@ -203,6 +203,7 @@ export const starlight: Engine = {
   packageJson(cfg) {
     const deps: Record<string, string> = { astro: '^7.2.10', '@astrojs/starlight': '^0.43.2', sharp: '^0.35.5' }
     if (cfg.mermaid) { deps['astro-mermaid'] = '^2.2.1'; deps.mermaid = '^12.4.0' }
+    if (cfg.llms) deps['starlight-llms-txt'] = '^0.12.0'
     return {
       name: packageName(cfg), version: '0.0.0', private: true, type: 'module',
       scripts: { dev: 'astro dev', start: 'astro dev', build: 'astro build', preview: 'astro preview', astro: 'astro' },
@@ -212,6 +213,6 @@ export const starlight: Engine = {
   },
 
   requiredDeps(cfg, _pages) {
-    return ['astro', '@astrojs/starlight', ...(cfg.mermaid ? ['astro-mermaid', 'mermaid'] : [])]
+    return ['astro', '@astrojs/starlight', ...(cfg.mermaid ? ['astro-mermaid', 'mermaid'] : []), ...(cfg.llms ? ['starlight-llms-txt'] : [])]
   },
 }
